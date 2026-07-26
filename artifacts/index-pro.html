@@ -2169,6 +2169,7 @@
               <option value="wrong-first" selected>出错优先</option>
               <option value="wrong-only">只出错题</option>
               <option value="new-first">新题优先</option>
+              <option value="practice">刷题模式</option>
             </select>
           </label>
         </div>
@@ -2370,7 +2371,8 @@
       random: "随机",
       "wrong-first": "出错优先",
       "wrong-only": "只出错题",
-      "new-first": "新题优先"
+      "new-first": "新题优先",
+      practice: "刷题模式"
     };
     const SYNC_UI_STATES = {
       "local-saved": ["本地已保存", "成绩和错题已写入当前浏览器"],
@@ -3376,10 +3378,10 @@
       input.click();
     }
 
-    function shuffle(items) {
+    function shuffle(items, random = Math.random) {
       const copy = [...items];
       for (let index = copy.length - 1; index > 0; index -= 1) {
-        const swapIndex = Math.floor(Math.random() * (index + 1));
+        const swapIndex = Math.floor(random() * (index + 1));
         [copy[index], copy[swapIndex]] = [copy[swapIndex], copy[index]];
       }
       return copy;
@@ -3431,6 +3433,44 @@
         .map(({ question }) => question);
     }
 
+    function selectPracticeQuestions(questions, records, questionWeights, count, random = Math.random) {
+      const wrongCounts = records.wrongCounts || {};
+      const attemptedIds = new Set();
+      (records.exams || []).forEach((exam) => {
+        [...(exam.questions || []), ...(exam.wrongQuestions || [])].forEach((question) => {
+          if (question && question.id) attemptedIds.add(question.id);
+        });
+      });
+      (records.relatedAttempts || []).forEach((attempt) => {
+        if (attempt && attempt.questionId) attemptedIds.add(attempt.questionId);
+      });
+      Object.entries(wrongCounts).forEach(([id, wrongCount]) => {
+        if (Number(wrongCount) > 0) attemptedIds.add(id);
+      });
+
+      /*
+        刷题模式按“新题→高权重错题→已掌握题”补足题量，三个集合互斥且不重复。
+        数据示例：设置10题，现有6道新题、2道错题时，先随机取6道新题，再按4.2、2.6
+        的权重顺序加入错题，最后随机补2道从未累计答错的已掌握题。
+      */
+      const indexed = questions.map((question, originalIndex) => ({ question, originalIndex }));
+      const newQuestions = indexed.filter(({ question }) => !attemptedIds.has(question.id));
+      const wrongQuestions = indexed
+        .filter(({ question }) => Number(wrongCounts[question.id] || 0) > 0)
+        .sort((left, right) => {
+          const leftWeight = Number(questionWeights[left.question.id] ?? BASE_QUESTION_WEIGHT);
+          const rightWeight = Number(questionWeights[right.question.id] ?? BASE_QUESTION_WEIGHT);
+          return rightWeight - leftWeight || left.originalIndex - right.originalIndex;
+        });
+      const masteredQuestions = indexed.filter(({ question }) =>
+        attemptedIds.has(question.id) && Number(wrongCounts[question.id] || 0) <= 0
+      );
+      const selected = shuffle(newQuestions, random).slice(0, count);
+      selected.push(...wrongQuestions.slice(0, Math.max(0, count - selected.length)));
+      selected.push(...shuffle(masteredQuestions, random).slice(0, Math.max(0, count - selected.length)));
+      return selected.map(({ question }) => question);
+    }
+
     function selectQuestions(strategy) {
       const records = getRecords();
       const shuffled = shuffle(QUESTION_BANK);
@@ -3448,6 +3488,13 @@
           QUESTION_BANK,
           questionCount,
           (question) => questionWeights[question.id] ?? BASE_QUESTION_WEIGHT
+        );
+      } else if (strategy === "practice") {
+        return selectPracticeQuestions(
+          QUESTION_BANK,
+          records,
+          buildQuestionWeights(records),
+          questionCount
         );
       } else if (strategy === "new-first") {
         // “新题”指答题记录中从未出现过的题目；例如只做过 A 题时，B、C 会排在 A 前面。

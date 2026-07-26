@@ -184,6 +184,9 @@ assert.deepEqual(
 
 assert.ok(pro.includes('<option value="wrong-only">只出错题</option>'), "专业版缺少“只出错题”策略");
 assert.ok(!base.includes('value="wrong-only"'), "基础版不应包含“只出错题”策略");
+assert.ok(pro.includes('<option value="practice">刷题模式</option>'), "专业版缺少“刷题模式”策略");
+assert.ok(!base.includes('value="practice"'), "基础版不应包含“刷题模式”策略");
+assert.ok(pro.includes('practice: "刷题模式"'), "刷题模式必须进入策略名称与本地记忆流程");
 
 const wrongOnlyContext = { result: null };
 vm.createContext(wrongOnlyContext);
@@ -233,6 +236,48 @@ vm.runInContext(
   actualTimeContext,
 );
 assert.equal(actualTimeContext.result, 90, "错题不足设置题量时应按实际3题计算90秒限时");
+
+const practiceContext = { result: null };
+vm.createContext(practiceContext);
+vm.runInContext(
+  `
+  const BASE_QUESTION_WEIGHT = 1;
+  ${extractFunction(mainScript, "shuffle")}
+  ${extractFunction(mainScript, "selectPracticeQuestions")}
+  const questions = ["new-a", "wrong-low", "mastered-a", "wrong-high", "wrong-count-only", "new-b", "related-mastered"]
+    .map((id) => ({id}));
+  const records = {
+    wrongCounts: {"wrong-low": 2, "wrong-high": 1, "wrong-count-only": 3},
+    exams: [{questions: [{id: "mastered-a"}, {id: "wrong-low"}], wrongQuestions: [{id: "wrong-high"}]}],
+    relatedAttempts: [{questionId: "related-mastered", isCorrect: true}]
+  };
+  result = {
+    newOnly: selectPracticeQuestions(questions, records, {"wrong-low": 2.6, "wrong-high": 4.2}, 2, () => 0)
+      .map((question) => question.id),
+    filled: selectPracticeQuestions(questions, records, {"wrong-low": 2.6, "wrong-high": 4.2, "wrong-count-only": 4.2}, 7, () => 0)
+      .map((question) => question.id),
+    counts: [10, 20, 30, 40, 50].map((count) => selectPracticeQuestions(
+      Array.from({length: 60}, (_, index) => ({id: "fresh-" + index})),
+      {wrongCounts: {}, exams: [], relatedAttempts: []}, {}, count, () => 0.5
+    ).length),
+    original: questions.map((question) => question.id)
+  };
+  `,
+  practiceContext,
+);
+assert.deepEqual(Array.from(practiceContext.result.newOnly), ["new-b", "new-a"], "新题充足时只应随机抽取新题");
+assert.deepEqual(
+  Array.from(practiceContext.result.filled),
+  ["new-b", "new-a", "wrong-high", "wrong-count-only", "wrong-low", "related-mastered", "mastered-a"],
+  "刷题模式应依次使用新题、高权重错题和已掌握题补满",
+);
+assert.deepEqual(Array.from(practiceContext.result.counts), [10, 20, 30, 40, 50], "刷题模式应支持全部题量档位");
+assert.equal(new Set(practiceContext.result.filled).size, 7, "刷题模式不得生成重复题目");
+assert.deepEqual(
+  Array.from(practiceContext.result.original),
+  ["new-a", "wrong-low", "mastered-a", "wrong-high", "wrong-count-only", "new-b", "related-mastered"],
+  "刷题模式不得修改原题库数组",
+);
 
 assert.ok(
   !base.includes("sortRelatedQuestionsByWeight"),
