@@ -1150,6 +1150,178 @@
       color: #fff;
     }
 
+    /*
+      同步航迹独立于成绩卡渲染。例如交卷后云端请求持续数秒时，
+      成绩仍立即展示，状态条只说明本地已安全保存以及云端处理进度。
+    */
+    .sync-strip {
+      --sync-color: #1499b8;
+      --sync-soft: rgba(33, 216, 242, 0.1);
+      --sync-border: #9edce8;
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      margin: -12px 0 20px;
+      padding: 13px 16px;
+      overflow: hidden;
+      border: 1px solid var(--sync-border);
+      border-left: 4px solid var(--sync-color);
+      border-radius: var(--radius-md);
+      background: linear-gradient(110deg, var(--sync-soft), transparent 52%), var(--panel);
+      box-shadow: var(--shadow-sm);
+      animation: syncStripEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+    }
+
+    .sync-strip[hidden] { display: none; }
+
+    .sync-orbit {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--sync-border);
+      border-radius: 50%;
+      background: var(--sync-soft);
+    }
+
+    .sync-orbit::before {
+      content: "";
+      position: absolute;
+      inset: 15px 5px auto;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--sync-color);
+      box-shadow: 0 0 10px var(--sync-border);
+    }
+
+    .sync-orbit::after {
+      content: "";
+      position: absolute;
+      top: 5px;
+      left: 16px;
+      width: 2px;
+      height: 13px;
+      border-radius: 999px;
+      transform-origin: 1px 13px;
+      background: linear-gradient(to top, var(--sync-color), transparent);
+    }
+
+    .sync-strip[data-sync-state="syncing"] .sync-orbit::after {
+      animation: syncRadarSweep 1.6s linear infinite;
+    }
+
+    .sync-copy {
+      min-width: 0;
+      display: grid;
+      gap: 3px;
+      line-height: 1.45;
+    }
+
+    .sync-copy strong {
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .sync-copy > span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .sync-route {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 3px;
+    }
+
+    .sync-route i {
+      position: relative;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sync-border);
+      box-shadow: 0 0 0 2px var(--panel);
+    }
+
+    .sync-route i + i::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      right: 7px;
+      width: 10px;
+      height: 1px;
+      background: var(--sync-border);
+    }
+
+    .sync-strip[data-sync-stage="1"] .sync-route i:nth-child(1),
+    .sync-strip[data-sync-stage="2"] .sync-route i:nth-child(-n+2),
+    .sync-strip[data-sync-stage="3"] .sync-route i:nth-child(-n+3),
+    .sync-strip[data-sync-stage="4"] .sync-route i {
+      background: var(--sync-color);
+      box-shadow: 0 0 8px var(--sync-border);
+    }
+
+    .sync-strip[data-sync-stage="2"] .sync-route i:nth-child(2)::before,
+    .sync-strip[data-sync-stage="3"] .sync-route i:nth-child(2)::before,
+    .sync-strip[data-sync-stage="3"] .sync-route i:nth-child(3)::before,
+    .sync-strip[data-sync-stage="4"] .sync-route i + i::before {
+      background: var(--sync-color);
+    }
+
+    .sync-strip[data-sync-collapsed="true"] {
+      grid-template-columns: 26px minmax(0, 1fr);
+      width: max-content;
+      max-width: 100%;
+      padding-block: 9px;
+    }
+
+    .sync-strip[data-sync-collapsed="true"] .sync-orbit {
+      width: 24px;
+      height: 24px;
+    }
+
+    .sync-strip[data-sync-collapsed="true"] .sync-orbit::before {
+      inset: 10px 4px auto;
+    }
+
+    .sync-strip[data-sync-collapsed="true"] .sync-orbit::after,
+    .sync-strip[data-sync-collapsed="true"] .sync-copy > span {
+      display: none;
+    }
+
+    .sync-strip[data-sync-state="success"] {
+      --sync-color: var(--right-line);
+      --sync-soft: rgba(22, 132, 90, 0.09);
+      --sync-border: #9fd3bb;
+    }
+
+    .sync-strip[data-sync-state="success"] .sync-orbit::before {
+      inset: 11px auto auto 10px;
+      width: 14px;
+      height: 7px;
+      border: 0 solid var(--sync-color);
+      border-width: 0 0 3px 3px;
+      border-radius: 1px;
+      transform: rotate(-45deg);
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .sync-strip[data-sync-state="success"] .sync-orbit::after {
+      display: none;
+    }
+
+    .sync-strip[data-sync-state="retry"],
+    .sync-strip[data-sync-state="offline"],
+    .sync-strip[data-sync-state="need-token"],
+    .sync-strip[data-sync-state="token-invalid"] {
+      --sync-color: var(--wrong-line);
+      --sync-soft: rgba(221, 131, 17, 0.09);
+      --sync-border: #efc88f;
+    }
+
     .paper {
       display: grid;
       gap: 16px;
@@ -1729,6 +1901,15 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
+    @keyframes syncStripEnter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes syncRadarSweep {
+      to { transform: rotate(360deg); }
+    }
+
     @keyframes archiveBackdrop {
       0% { opacity: 0; }
       15%, 74% { opacity: 1; }
@@ -1894,6 +2075,15 @@
         font-size: 16px;
       }
 
+      .sync-strip {
+        grid-template-columns: 34px minmax(0, 1fr);
+        padding: 12px 13px;
+      }
+
+      .sync-orbit { width: 30px; height: 30px; }
+      .sync-orbit::before { inset: 12px 4px auto; }
+      .sync-orbit::after { top: 3px; left: 13px; height: 12px; transform-origin: 1px 12px; }
+
       .archive-stage { transform: scale(0.92); }
 
       html[data-theme="rgb"] body::after { width: 96vw; right: -52vw; opacity: 0.24; animation-duration: 22s; }
@@ -1938,6 +2128,10 @@
         animation-duration: 0.01ms !important;
         animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;
+      }
+      .sync-strip[data-sync-state="syncing"] .sync-orbit::after {
+        animation: none !important;
+        transform: rotate(45deg);
       }
     }
   </style>
@@ -2084,6 +2278,14 @@
       <button type="button" id="exitReviewBtn">返回答题</button>
     </section>
     <section class="score" id="score"></section>
+    <section class="sync-strip" id="syncStrip" role="status" aria-live="polite" data-sync-state="local-saved" hidden>
+      <span class="sync-orbit" aria-hidden="true"></span>
+      <span class="sync-copy">
+        <strong id="syncStripTitle">本地已保存</strong>
+        <span id="syncStripDetail">成绩和错题已写入当前浏览器</span>
+        <span class="sync-route" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </span>
+    </section>
     <form id="quizForm" class="paper"></form>
     <div class="footer-actions">
       <button type="button" class="primary" id="submitBtn">交卷</button>
@@ -2170,6 +2372,15 @@
       "wrong-only": "只出错题",
       "new-first": "新题优先"
     };
+    const SYNC_UI_STATES = {
+      "local-saved": ["本地已保存", "成绩和错题已写入当前浏览器"],
+      syncing: ["本地已保存，正在同步云端…", "正在申请临时同步地址"],
+      success: ["本地及云端已保存", "错题库已完成合并"],
+      retry: ["本地已保存，云端稍后重试", "网络或云端暂不可用，下次交卷自动补同步"],
+      offline: ["本地已保存，当前离线", "恢复网络后，下次交卷自动同步"],
+      "need-token": ["本地已保存，等待同步口令", "设置口令后即可同步"],
+      "token-invalid": ["同步口令失效", "请重新输入口令；本地记录不会丢失"]
+    };
     const DISPLAY_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
     let currentQuestions = [];
     let submitted = false;
@@ -2207,6 +2418,9 @@
     const setSyncTokenBtn = document.getElementById("setSyncTokenBtn");
     const clearSyncTokenBtn = document.getElementById("clearSyncTokenBtn");
     const recordStatus = document.getElementById("recordStatus");
+    const syncStrip = document.getElementById("syncStrip");
+    const syncStripTitle = document.getElementById("syncStripTitle");
+    const syncStripDetail = document.getElementById("syncStripDetail");
     const syncTokenBackdrop = document.getElementById("syncTokenBackdrop");
     const syncTokenInput = document.getElementById("syncTokenInput");
     const syncTokenError = document.getElementById("syncTokenError");
@@ -2231,6 +2445,7 @@
     let themeMenuCloseTimer = null;
     let syncTokenReturnFocus = null;
     let syncAfterTokenSave = false;
+    let syncStripCollapseTimer = null;
     let secretThemeStep = 0;
     let secretThemeStartedAt = 0;
     let secretThemeResetTimer = null;
@@ -2630,6 +2845,29 @@
       recordStatus.textContent = text;
     }
 
+    function setSyncUiState(state, { detail, stage = 0 } = {}) {
+      const copy = SYNC_UI_STATES[state];
+      if (!copy) return;
+      clearTimeout(syncStripCollapseTimer);
+      syncStrip.hidden = false;
+      syncStrip.dataset.syncState = state;
+      syncStrip.dataset.syncStage = String(stage);
+      syncStrip.dataset.syncCollapsed = "false";
+      syncStripTitle.textContent = copy[0];
+      syncStripDetail.textContent = detail || copy[1];
+      setRecordStatus(copy[0]);
+
+      if (state === "success") {
+        syncStrip.dataset.syncStage = "4";
+        syncStripCollapseTimer = setTimeout(() => {
+          if (syncStrip.dataset.syncState === "success") {
+            syncStrip.dataset.syncCollapsed = "true";
+            syncStripTitle.textContent = "云端已同步";
+          }
+        }, 3000);
+      }
+    }
+
     function getSyncToken() {
       try {
         return localStorage.getItem(SYNC_TOKEN_KEY) || "";
@@ -2699,7 +2937,7 @@
       closeSyncTokenDialog();
       if (wasAutomaticPrompt) {
         markSyncPromptDismissed();
-        setRecordStatus("本地已保存；未设置同步口令，可随时从菜单设置");
+        setSyncUiState("need-token");
       }
     }
 
@@ -2803,9 +3041,12 @@
     }
 
     async function syncRecordsToCloud(localRecords) {
+      setSyncUiState("local-saved");
+      // 让“本地已保存”至少完成一帧绘制，再启动不阻塞成绩展示的后台请求。
+      await new Promise((resolve) => setTimeout(resolve, 220));
       const token = getSyncToken();
       if (!token) {
-        setRecordStatus("本地已保存；未设置同步口令，可随时从菜单设置");
+        setSyncUiState("need-token");
         if (!hasDismissedSyncPrompt()) {
           syncAfterTokenSave = true;
           openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
@@ -2813,15 +3054,23 @@
         return;
       }
 
-      setRecordStatus("本地已保存，正在同步云端…");
+      if (navigator.onLine === false) {
+        setSyncUiState("offline");
+        return;
+      }
+
+      setSyncUiState("syncing", { stage: 1 });
       try {
         const ticket = await requestSyncTicket(token);
+        setSyncUiState("syncing", { detail: "正在读取云端错题档案", stage: 2 });
         const cloudRecords = await downloadCloudRecords(ticket.downloadUrl);
+        setSyncUiState("syncing", { detail: "正在合并本机与云端历史", stage: 3 });
         const mergedRecords = mergeRecords(cloudRecords, localRecords);
+        setSyncUiState("syncing", { detail: "正在回写合并后的错题库", stage: 4 });
         await uploadCloudRecords(ticket.uploadUrl, ticket.uploadHeaders, mergedRecords);
         // 云端与本地保留同一个 updatedAt，避免下一次同步仅因毫秒差异产生假更新。
         saveRecords(mergedRecords, { touchUpdatedAt: false });
-        setRecordStatus("本地及云端已保存");
+        setSyncUiState("success");
       } catch (error) {
         if (error && error.code === "SYNC_TOKEN_REJECTED") {
           removeSyncToken();
@@ -2831,12 +3080,12 @@
             // 仍会在当前页面立即显示错误口令弹层。
           }
           syncAfterTokenSave = true;
-          setRecordStatus("同步口令无效，请重新输入");
+          setSyncUiState("token-invalid");
           openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
           syncTokenError.textContent = "同步口令不正确，请重新输入。";
           return;
         }
-        setRecordStatus("本地已保存，云端同步失败，下次交卷重试");
+        setSyncUiState(navigator.onLine === false ? "offline" : "retry");
         // 只记录错误分类，不把可能含签名查询参数的请求对象写进控制台。
         console.warn("云端同步失败：", error && error.message ? error.message : "unknown");
       }

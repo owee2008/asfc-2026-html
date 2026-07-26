@@ -93,6 +93,9 @@ baseScripts.forEach((script, index) => {
   'const SYNC_TICKET_PATH = "/api/aviation-quiz/sync-ticket"',
   'const SYNC_TOKEN_KEY = "aviationQuizOssSyncToken"',
   'const SYNC_PROMPT_DISMISSED_KEY = "aviationQuizOssSyncPromptDismissed"',
+  "const SYNC_UI_STATES",
+  'class="sync-strip"',
+  "function setSyncUiState",
   "async function syncRecordsToCloud",
   "void syncRecordsToCloud(savedRecords)",
   'type="password" id="syncTokenInput"',
@@ -103,6 +106,8 @@ baseScripts.forEach((script, index) => {
   "/api/aviation-quiz/sync-ticket",
   "syncRecordsToCloud",
   "设置同步口令",
+  "sync-strip",
+  "SYNC_UI_STATES",
 ].forEach((forbidden) => assert.ok(!base.includes(forbidden), `基础版不应包含：${forbidden}`));
 
 assert.equal(
@@ -121,6 +126,31 @@ assert.ok(
   "取消自动口令弹层后必须记住用户选择",
 );
 assert.ok(!mainScript.includes("交卷时会重新提示"), "清除口令后不应承诺每次交卷重新提示");
+
+const syncFunction = extractFunction(mainScript, "syncRecordsToCloud");
+const syncSequence = [
+  'setSyncUiState("local-saved")',
+  "requestSyncTicket(token)",
+  'stage: 2',
+  "downloadCloudRecords(ticket.downloadUrl)",
+  'stage: 3',
+  "mergeRecords(cloudRecords, localRecords)",
+  'stage: 4',
+  "uploadCloudRecords",
+  'setSyncUiState("success")',
+];
+let previousSyncStep = -1;
+syncSequence.forEach((step) => {
+  const position = syncFunction.indexOf(step);
+  assert.ok(position > previousSyncStep, `同步动画阶段顺序错误或缺少：${step}`);
+  previousSyncStep = position;
+});
+[
+  'setSyncUiState("need-token")',
+  'setSyncUiState("offline")',
+  'setSyncUiState("token-invalid")',
+  'setSyncUiState(navigator.onLine === false ? "offline" : "retry")',
+].forEach((stateCall) => assert.ok(syncFunction.includes(stateCall), `同步异常状态缺少：${stateCall}`));
 
 const promptContext = {
   localStorage: {
