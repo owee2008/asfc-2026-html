@@ -152,6 +152,58 @@ assert.deepEqual(
   "关闭首次提醒后必须在 localStorage 中持久抑制后续自动弹窗",
 );
 
+assert.ok(pro.includes('<option value="wrong-only">只出错题</option>'), "专业版缺少“只出错题”策略");
+assert.ok(!base.includes('value="wrong-only"'), "基础版不应包含“只出错题”策略");
+
+const wrongOnlyContext = { result: null };
+vm.createContext(wrongOnlyContext);
+vm.runInContext(
+  `
+  const BASE_QUESTION_WEIGHT = 1;
+  ${extractFunction(mainScript, "selectWrongOnlyQuestions")}
+  const questions = [{id: "same-a"}, {id: "never-wrong"}, {id: "high"}, {id: "same-b"}];
+  result = {
+    selected: selectWrongOnlyQuestions(
+      questions,
+      {"same-a": 2, "never-wrong": 0, high: 1, "same-b": 3},
+      {"same-a": 2.6, high: 4.2, "same-b": 2.6},
+      10
+    ).map((question) => question.id),
+    limited: selectWrongOnlyQuestions(
+      questions,
+      {"same-a": 2, high: 1, "same-b": 3},
+      {"same-a": 2.6, high: 4.2, "same-b": 2.6},
+      2
+    ).map((question) => question.id),
+    original: questions.map((question) => question.id)
+  };
+  `,
+  wrongOnlyContext,
+);
+assert.deepEqual(
+  Array.from(wrongOnlyContext.result.selected),
+  ["high", "same-a", "same-b"],
+  "只出错题应排除未错题、按权重倒序，并在错题不足时返回实际数量",
+);
+assert.deepEqual(Array.from(wrongOnlyContext.result.limited), ["high", "same-a"], "只出错题应遵守题量上限");
+assert.deepEqual(
+  Array.from(wrongOnlyContext.result.original),
+  ["same-a", "never-wrong", "high", "same-b"],
+  "只出错题不应修改原题库数组",
+);
+assert.ok(pro.includes('"暂无错题，请切换其他出题策略。"'), "无错题时应显示明确空状态");
+assert.ok(pro.includes("submitBtn.disabled = currentQuestions.length === 0"), "空试卷必须禁用交卷");
+
+const actualTimeContext = { result: null };
+vm.createContext(actualTimeContext);
+vm.runInContext(
+  `const currentQuestions = [{}, {}, {}]; const SECONDS_PER_QUESTION = 30;
+  ${extractFunction(mainScript, "currentTimeLimitSeconds")}
+  result = currentTimeLimitSeconds();`,
+  actualTimeContext,
+);
+assert.equal(actualTimeContext.result, 90, "错题不足设置题量时应按实际3题计算90秒限时");
+
 assert.ok(
   !base.includes("sortRelatedQuestionsByWeight"),
   "基础版没有相关题入口，不应包含专业版相关题排序逻辑",

@@ -1973,6 +1973,7 @@
             <select id="questionStrategy">
               <option value="random">随机</option>
               <option value="wrong-first" selected>出错优先</option>
+              <option value="wrong-only">只出错题</option>
               <option value="new-first">新题优先</option>
             </select>
           </label>
@@ -2166,6 +2167,7 @@
     const STRATEGY_LABELS = {
       random: "随机",
       "wrong-first": "出错优先",
+      "wrong-only": "只出错题",
       "new-first": "新题优先"
     };
     const DISPLAY_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -2412,6 +2414,10 @@
 
     function timeLimitSeconds() {
       return questionCount * SECONDS_PER_QUESTION;
+    }
+
+    function currentTimeLimitSeconds() {
+      return currentQuestions.length * SECONDS_PER_QUESTION;
     }
 
     function syncQuestionCountConfig() {
@@ -3158,11 +3164,36 @@
       return selected;
     }
 
+    function selectWrongOnlyQuestions(questions, wrongCounts, questionWeights, count) {
+      /*
+        “只出错题”只收录累计至少错过1次的题，并按当前动态权重倒序。
+        数据示例：设置10题但只有3道错题时只返回3题；权重4.2的题排在2.6前，
+        同为4.2则保持题库原顺序，避免刷新时无意义跳动。
+      */
+      return questions
+        .map((question, originalIndex) => ({ question, originalIndex }))
+        .filter(({ question }) => Number(wrongCounts[question.id] || 0) > 0)
+        .sort((left, right) => {
+          const leftWeight = Number(questionWeights[left.question.id] ?? BASE_QUESTION_WEIGHT);
+          const rightWeight = Number(questionWeights[right.question.id] ?? BASE_QUESTION_WEIGHT);
+          return rightWeight - leftWeight || left.originalIndex - right.originalIndex;
+        })
+        .slice(0, count)
+        .map(({ question }) => question);
+    }
+
     function selectQuestions(strategy) {
       const records = getRecords();
       const shuffled = shuffle(QUESTION_BANK);
 
-      if (strategy === "wrong-first") {
+      if (strategy === "wrong-only") {
+        return selectWrongOnlyQuestions(
+          QUESTION_BANK,
+          records.wrongCounts,
+          buildQuestionWeights(records),
+          questionCount
+        );
+      } else if (strategy === "wrong-first") {
         const questionWeights = buildQuestionWeights(records);
         return weightedSampleWithoutReplacement(
           QUESTION_BANK,
@@ -3252,14 +3283,14 @@
       if (submitted || deadlineAt) return;
       document.body.dataset.quizState = "running";
       examStartedAt = new Date();
-      deadlineAt = examStartedAt.getTime() + timeLimitSeconds() * 1000;
+      deadlineAt = examStartedAt.getTime() + currentTimeLimitSeconds() * 1000;
       timer.hidden = false;
       quizProgress.hidden = false;
       setQuizActive(true);
       timer.classList.add("running");
       document.body.classList.add("time-running");
       document.body.classList.remove("time-urgent");
-      timer.textContent = formatTime(timeLimitSeconds());
+      timer.textContent = formatTime(currentTimeLimitSeconds());
       timerInterval = setInterval(updateTimer, 250);
     }
 
@@ -3632,13 +3663,13 @@
       setQuizActive(false);
       timer.hidden = true;
       quizProgress.hidden = true;
-      timer.textContent = formatTime(timeLimitSeconds());
       timer.classList.remove("running", "urgent");
       document.body.classList.remove("time-running", "time-urgent");
       currentQuestions = selectQuestions(questionStrategy.value).map((question) => ({
         ...question,
         displayOptions: buildDisplayOptions(question)
       }));
+      timer.textContent = formatTime(currentTimeLimitSeconds());
       if (transitionMode === "archive") {
         playArchiveRefreshAnimation(currentQuestions.length);
       } else {
@@ -3654,7 +3685,10 @@
       localStorage.setItem(QUESTION_STRATEGY_KEY, questionStrategy.value);
       const orderText = shuffleOptions.checked ? "已随机打乱选项顺序" : "保持原题选项顺序";
       const strategyText = STRATEGY_LABELS[questionStrategy.value] || STRATEGY_LABELS[DEFAULT_QUESTION_STRATEGY];
-      meta.textContent = `本次按“${strategyText}”策略抽取 ${currentQuestions.length} 道题，限时 ${timeLimitSeconds() / 60} 分钟；答第一题开始计时；${orderText}`;
+      meta.textContent = currentQuestions.length > 0
+        ? `本次按“${strategyText}”策略抽取 ${currentQuestions.length} 道题，限时 ${currentTimeLimitSeconds() / 60} 分钟；答第一题开始计时；${orderText}`
+        : "暂无错题，请切换其他出题策略。";
+      submitBtn.disabled = currentQuestions.length === 0;
 
       currentQuestions.forEach((question, index) => {
         const card = document.createElement("article");
@@ -3740,7 +3774,7 @@
     }
 
     async function submitQuiz({ force = false, timeExpired = false } = {}) {
-      if (submitted) return;
+      if (submitted || currentQuestions.length === 0) return;
       if (!force && !confirmStartedAction("交卷")) return;
       submitted = true;
       document.body.dataset.quizState = "submitted";
@@ -3753,7 +3787,7 @@
         id: `exam-${completedAt.toISOString()}`,
         startedAt: examStartedAt ? examStartedAt.toISOString() : completedAt.toISOString(),
         completedAt: completedAt.toISOString(),
-        durationSeconds: timeExpired ? timeLimitSeconds() : (examStartedAt ? Math.max(0, Math.round((completedAt - examStartedAt) / 1000)) : 0),
+        durationSeconds: timeExpired ? currentTimeLimitSeconds() : (examStartedAt ? Math.max(0, Math.round((completedAt - examStartedAt) / 1000)) : 0),
         total: currentQuestions.length,
         correct: 0,
         wrong: 0,
