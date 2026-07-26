@@ -893,6 +893,89 @@
       font-weight: 700;
     }
 
+    .sync-token-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      padding: 20px;
+      display: grid;
+      place-items: center;
+      background: rgba(5, 18, 37, 0.7);
+      backdrop-filter: blur(8px);
+    }
+
+    .sync-token-backdrop[hidden] {
+      display: none;
+    }
+
+    .sync-token-dialog {
+      width: min(440px, 100%);
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: 0 24px 70px rgba(4, 17, 35, 0.32);
+    }
+
+    .sync-token-dialog h2 {
+      margin: 0 0 10px;
+      font-size: 22px;
+    }
+
+    .sync-token-dialog p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .sync-token-field {
+      display: grid;
+      gap: 8px;
+      font-weight: 800;
+    }
+
+    .sync-token-field input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .sync-token-field input:focus {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+      border-color: var(--accent);
+    }
+
+    .sync-token-error {
+      min-height: 20px;
+      margin: 8px 0 0;
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .sync-token-actions {
+      margin-top: 16px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sync-token-warning {
+      display: block;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
     .timer {
       min-width: 154px;
       min-height: 42px;
@@ -1876,10 +1959,12 @@
             随机选项顺序
           </label>
           <details class="record-menu" id="recordMenu">
-            <summary>导出/导入记录</summary>
+            <summary>记录与云端同步</summary>
             <div class="record-menu-items">
               <button type="button" id="recordFileBtn">导入记录</button>
               <button type="button" id="exportRecordBtn">导出记录</button>
+              <button type="button" id="setSyncTokenBtn">设置同步口令</button>
+              <button type="button" id="clearSyncTokenBtn">清除同步口令</button>
             </div>
           </details>
           <span class="record-status" id="recordStatus">记录保存在浏览器</span>
@@ -1896,6 +1981,23 @@
     </div>
     <div class="page-progress" aria-hidden="true"><span id="pageProgressBar"></span></div>
   </header>
+
+  <div class="sync-token-backdrop" id="syncTokenBackdrop" hidden>
+    <section class="sync-token-dialog" role="dialog" aria-modal="true" aria-labelledby="syncTokenTitle" aria-describedby="syncTokenDescription">
+      <h2 id="syncTokenTitle">设置云端同步口令</h2>
+      <p id="syncTokenDescription">口令只保存在当前浏览器，用于专业版交卷后申请临时 OSS 上传地址。</p>
+      <label class="sync-token-field" for="syncTokenInput">
+        同步口令
+        <input type="password" id="syncTokenInput" autocomplete="current-password" spellcheck="false">
+      </label>
+      <p class="sync-token-error" id="syncTokenError" role="alert"></p>
+      <div class="sync-token-actions">
+        <button type="button" class="secondary" id="cancelSyncTokenBtn">取消</button>
+        <button type="button" id="saveSyncTokenBtn">保存口令</button>
+      </div>
+      <small class="sync-token-warning">当前站点使用 HTTP，口令可能被同一网络中的监听者获得。</small>
+    </section>
+  </div>
 
   <div class="theme-menu-backdrop" id="themeMenuBackdrop" hidden>
     <section class="theme-menu" role="dialog" aria-modal="true" aria-labelledby="themeMenuTitle" aria-describedby="themeMenuDescription">
@@ -2044,6 +2146,9 @@
     const MAX_QUESTION_WEIGHT = 5;
     const WRONG_COUNTS_KEY = "aviationQuizWrongCounts";
     const RECORDS_KEY = "aviationQuizRecords";
+    const SYNC_TOKEN_KEY = "aviationQuizOssSyncToken";
+    const SYNC_OBJECT_KEY = "aviation-quiz/records.json";
+    const SYNC_TICKET_PATH = "/api/aviation-quiz/sync-ticket";
     const SHUFFLE_OPTIONS_KEY = "aviationQuizShuffleOptions";
     const QUESTION_STRATEGY_KEY = "aviationQuizQuestionStrategy";
     const QUESTION_STRATEGY_VERSION_KEY = "aviationQuizQuestionStrategyVersion";
@@ -2090,9 +2195,17 @@
     const shuffleOptions = document.getElementById("shuffleOptions");
     const questionStrategy = document.getElementById("questionStrategy");
     const recordMenu = document.getElementById("recordMenu");
+    const recordMenuSummary = recordMenu.querySelector("summary");
     const recordFileBtn = document.getElementById("recordFileBtn");
     const exportRecordBtn = document.getElementById("exportRecordBtn");
+    const setSyncTokenBtn = document.getElementById("setSyncTokenBtn");
+    const clearSyncTokenBtn = document.getElementById("clearSyncTokenBtn");
     const recordStatus = document.getElementById("recordStatus");
+    const syncTokenBackdrop = document.getElementById("syncTokenBackdrop");
+    const syncTokenInput = document.getElementById("syncTokenInput");
+    const syncTokenError = document.getElementById("syncTokenError");
+    const saveSyncTokenBtn = document.getElementById("saveSyncTokenBtn");
+    const cancelSyncTokenBtn = document.getElementById("cancelSyncTokenBtn");
     const reviewModeBtn = document.getElementById("reviewModeBtn");
     const reviewToolbar = document.getElementById("reviewToolbar");
     const reviewSearch = document.getElementById("reviewSearch");
@@ -2110,6 +2223,8 @@
     let scrollProgressFrame = null;
     let archiveAnimationTimer = null;
     let themeMenuCloseTimer = null;
+    let syncTokenReturnFocus = null;
+    let syncAfterTokenSave = false;
     let secretThemeStep = 0;
     let secretThemeStartedAt = 0;
     let secretThemeResetTimer = null;
@@ -2348,6 +2463,31 @@
         }
       });
       merged.relatedAttempts.sort((a, b) => String(a.completedAt).localeCompare(String(b.completedAt)));
+      /*
+        两台设备可能各自从“历史错1次”继续答错同一道题。如果只对 wrongCounts 取 max，
+        两边都会得到2，合并后仍是2；这里按去重后的考试/相关题事件重算可证明的错误次数，
+        得到3，同时保留旧版只有累计值但没有明细时更大的历史基线。
+      */
+      const derivedWrongCounts = {};
+      merged.exams.forEach((exam) => {
+        const questions = Array.isArray(exam.questions) && exam.questions.length
+          ? exam.questions
+          : (Array.isArray(exam.wrongQuestions) ? exam.wrongQuestions : []);
+        questions.forEach((question) => {
+          const isWrong = "isCorrect" in question ? question.isCorrect === false : true;
+          if (isWrong && question.id) {
+            derivedWrongCounts[question.id] = Number(derivedWrongCounts[question.id] || 0) + 1;
+          }
+        });
+      });
+      merged.relatedAttempts.forEach((attempt) => {
+        if (attempt && attempt.isCorrect === false && attempt.questionId) {
+          derivedWrongCounts[attempt.questionId] = Number(derivedWrongCounts[attempt.questionId] || 0) + 1;
+        }
+      });
+      Object.entries(derivedWrongCounts).forEach(([id, count]) => {
+        merged.wrongCounts[id] = Math.max(Number(merged.wrongCounts[id] || 0), count);
+      });
       merged.updatedAt = new Date().toISOString();
       return merged;
     }
@@ -2364,9 +2504,9 @@
       return records;
     }
 
-    function saveRecords(records) {
+    function saveRecords(records, { touchUpdatedAt = true } = {}) {
       const normalized = normalizeRecords(records);
-      normalized.updatedAt = new Date().toISOString();
+      if (touchUpdatedAt) normalized.updatedAt = new Date().toISOString();
       writeJson(RECORDS_KEY, normalized);
       writeJson(WRONG_COUNTS_KEY, normalized.wrongCounts);
       return normalized;
@@ -2478,6 +2618,183 @@
 
     function setRecordStatus(text) {
       recordStatus.textContent = text;
+    }
+
+    function getSyncToken() {
+      try {
+        return localStorage.getItem(SYNC_TOKEN_KEY) || "";
+      } catch (error) {
+        return "";
+      }
+    }
+
+    function storeSyncToken(token) {
+      /*
+        口令只保存在专业版所在浏览器，例如同一台电脑下次完成10题时可直接同步；
+        导出的 aviationQuizRecords JSON 不包含该键，基础版也不会读取它。
+      */
+      localStorage.setItem(SYNC_TOKEN_KEY, token);
+    }
+
+    function removeSyncToken() {
+      try {
+        localStorage.removeItem(SYNC_TOKEN_KEY);
+      } catch (error) {
+        // 隐私模式无法访问 localStorage 时，本页本来也不会持久保存口令。
+      }
+    }
+
+    function openSyncTokenDialog({ returnFocus = document.activeElement } = {}) {
+      recordMenu.open = false;
+      const candidate = returnFocus instanceof HTMLElement ? returnFocus : recordMenuSummary;
+      // 二级菜单关闭后其中按钮会隐藏，因此把焦点恢复到仍可见的 summary。
+      syncTokenReturnFocus = recordMenu.contains(candidate) ? recordMenuSummary : candidate;
+      syncTokenInput.value = getSyncToken();
+      syncTokenError.textContent = "";
+      syncTokenBackdrop.hidden = false;
+      requestAnimationFrame(() => syncTokenInput.focus());
+    }
+
+    function closeSyncTokenDialog({ restoreFocus = true } = {}) {
+      if (syncTokenBackdrop.hidden) return;
+      syncTokenBackdrop.hidden = true;
+      syncTokenInput.value = "";
+      syncTokenError.textContent = "";
+      if (restoreFocus && syncTokenReturnFocus) {
+        syncTokenReturnFocus.focus({ preventScroll: true });
+      }
+      syncTokenReturnFocus = null;
+    }
+
+    function saveSyncTokenFromDialog() {
+      const token = syncTokenInput.value.trim();
+      if (!token) {
+        syncTokenError.textContent = "请输入同步口令。";
+        syncTokenInput.focus();
+        return;
+      }
+      try {
+        storeSyncToken(token);
+      } catch (error) {
+        syncTokenError.textContent = "当前浏览器无法保存口令，请检查隐私模式设置。";
+        return;
+      }
+      closeSyncTokenDialog();
+      setRecordStatus("同步口令已保存在本机");
+      if (syncAfterTokenSave) {
+        syncAfterTokenSave = false;
+        void syncRecordsToCloud(getRecords());
+      }
+    }
+
+    function clearStoredSyncToken() {
+      syncAfterTokenSave = false;
+      removeSyncToken();
+      recordMenu.open = false;
+      setRecordStatus("同步口令已清除，交卷时会重新提示");
+    }
+
+    function syncTicketEndpoint() {
+      /*
+        部署后使用同源相对路径；file:// 预览不发送口令，避免把本地测试数据或口令
+        意外提交到生产 IP。本机端到端测试应使用 server/mock_sync_server.py。
+      */
+      if (location.protocol === "file:") throw new Error("sync_requires_http_page");
+      return SYNC_TICKET_PATH;
+    }
+
+    function validateSyncTicket(ticket) {
+      if (!ticket || ticket.objectKey !== SYNC_OBJECT_KEY) {
+        throw new Error("sync_ticket_object_mismatch");
+      }
+      const downloadUrl = new URL(ticket.downloadUrl);
+      const uploadUrl = new URL(ticket.uploadUrl);
+      const localPreviewHosts = new Set(["127.0.0.1", "localhost"]);
+      const allowsLocalHttp = localPreviewHosts.has(location.hostname)
+        && downloadUrl.protocol === "http:"
+        && uploadUrl.protocol === "http:"
+        && downloadUrl.hostname === location.hostname
+        && uploadUrl.hostname === location.hostname;
+      if (!allowsLocalHttp && (downloadUrl.protocol !== "https:" || uploadUrl.protocol !== "https:")) {
+        throw new Error("sync_ticket_requires_https_oss");
+      }
+      return {
+        downloadUrl: downloadUrl.href,
+        uploadUrl: uploadUrl.href,
+        uploadHeaders: ticket.uploadHeaders && typeof ticket.uploadHeaders === "object"
+          ? ticket.uploadHeaders
+          : {}
+      };
+    }
+
+    async function requestSyncTicket(token) {
+      const response = await fetch(syncTicketEndpoint(), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store"
+      });
+      if (response.status === 401) {
+        const error = new Error("sync_token_rejected");
+        error.code = "SYNC_TOKEN_REJECTED";
+        throw error;
+      }
+      if (!response.ok) {
+        throw new Error(`sync_ticket_http_${response.status}`);
+      }
+      return validateSyncTicket(await response.json());
+    }
+
+    async function downloadCloudRecords(downloadUrl) {
+      const response = await fetch(downloadUrl, { cache: "no-store" });
+      if (response.status === 404) return defaultRecords();
+      if (!response.ok) throw new Error(`sync_download_http_${response.status}`);
+      return normalizeRecords(await response.json());
+    }
+
+    async function uploadCloudRecords(uploadUrl, uploadHeaders, records) {
+      const headers = { ...uploadHeaders };
+      if (!Object.keys(headers).some((name) => name.toLowerCase() === "content-type")) {
+        headers["Content-Type"] = "application/json";
+      }
+      const response = await fetch(uploadUrl, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(normalizeRecords(records))
+      });
+      if (!response.ok) throw new Error(`sync_upload_http_${response.status}`);
+    }
+
+    async function syncRecordsToCloud(localRecords) {
+      const token = getSyncToken();
+      if (!token) {
+        syncAfterTokenSave = true;
+        setRecordStatus("本地已保存，请设置口令以同步云端");
+        openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
+        return;
+      }
+
+      setRecordStatus("本地已保存，正在同步云端…");
+      try {
+        const ticket = await requestSyncTicket(token);
+        const cloudRecords = await downloadCloudRecords(ticket.downloadUrl);
+        const mergedRecords = mergeRecords(cloudRecords, localRecords);
+        await uploadCloudRecords(ticket.uploadUrl, ticket.uploadHeaders, mergedRecords);
+        // 云端与本地保留同一个 updatedAt，避免下一次同步仅因毫秒差异产生假更新。
+        saveRecords(mergedRecords, { touchUpdatedAt: false });
+        setRecordStatus("本地及云端已保存");
+      } catch (error) {
+        if (error && error.code === "SYNC_TOKEN_REJECTED") {
+          removeSyncToken();
+          syncAfterTokenSave = true;
+          setRecordStatus("同步口令无效，请重新输入");
+          openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
+          syncTokenError.textContent = "同步口令不正确，请重新输入。";
+          return;
+        }
+        setRecordStatus("本地已保存，云端同步失败，下次交卷重试");
+        // 只记录错误分类，不把可能含签名查询参数的请求对象写进控制台。
+        console.warn("云端同步失败：", error && error.message ? error.message : "unknown");
+      }
     }
 
     function recordsFileName() {
@@ -3428,9 +3745,12 @@
       examRecord.wrong = wrong;
       examRecord.scorePercent = Math.round((correct / currentQuestions.length) * 100);
       records.exams.push(examRecord);
-      // 交卷只保存到浏览器：例如30题答完后，得分、用时和错题次数会写入
-      // aviationQuizRecords，但不会自动下载 JSON；需要文件时由用户在“菜单 → 导出记录”中主动导出。
-      saveRecords(records);
+      /*
+        交卷先完成本地持久化，再异步同步云端。例如30题答完后即使 OSS 暂时不可用，
+        aviationQuizRecords 仍保留本次得分和错题；云端请求不会阻塞成绩展示与复盘。
+      */
+      const savedRecords = saveRecords(records);
+      void syncRecordsToCloud(savedRecords);
 
       timer.hidden = false;
       timer.textContent = timeExpired ? "00:00 · 已自动交卷" : "已交卷";
@@ -3463,6 +3783,7 @@
     shuffleOptions.checked = localStorage.getItem(SHUFFLE_OPTIONS_KEY) === "1";
     questionStrategy.value = readSavedQuestionStrategy();
     syncQuestionCountConfig();
+    if (getSyncToken()) setRecordStatus("本地保存；交卷后同步云端");
     reviewModeBtn.addEventListener("click", () => {
       if (reviewMode) renderQuiz({ transition: "archive" });
       else renderReviewMode();
@@ -3563,6 +3884,30 @@
     exportRecordBtn.addEventListener("click", () => {
       recordMenu.open = false;
       downloadRecords(getRecords());
+    });
+    setSyncTokenBtn.addEventListener("click", () => {
+      openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
+    });
+    clearSyncTokenBtn.addEventListener("click", clearStoredSyncToken);
+    saveSyncTokenBtn.addEventListener("click", saveSyncTokenFromDialog);
+    cancelSyncTokenBtn.addEventListener("click", () => closeSyncTokenDialog());
+    syncTokenInput.addEventListener("input", () => {
+      syncTokenError.textContent = "";
+    });
+    syncTokenInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        saveSyncTokenFromDialog();
+      }
+    });
+    syncTokenBackdrop.addEventListener("click", (event) => {
+      if (event.target === syncTokenBackdrop) closeSyncTokenDialog();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !syncTokenBackdrop.hidden) {
+        event.preventDefault();
+        closeSyncTokenDialog();
+      }
     });
     window.addEventListener("beforeunload", (event) => {
       if (!submitted && hasAnySelection()) {

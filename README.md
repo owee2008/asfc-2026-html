@@ -11,6 +11,8 @@ html/
 ├── DESIGN.md   # 页面设计与交互约束
 ├── 图片图床地址.json  # 题号与 HTTPS 题图地址映射
 ├── artifacts/  # 可部署页面与 answer-images.js
+├── server/     # 专业版 OSS 预签名服务、测试和本机验收服务
+├── deploy/     # RAM/CORS、systemd、Nginx 与服务器安装模板
 └── scripts/    # HTML 生成及校验脚本
 ```
 
@@ -65,3 +67,27 @@ node html/scripts/generate_html_with_image_urls.mjs --skip-remote-check
 
 当前配置已通过本地完整性校验：页面共包含 293 题，图床清单覆盖 7 道带图题。
 如果以后新增带图题但未补 URL，生成命令会在覆盖成果物前明确失败。
+
+## 专业版 OSS 同步
+
+只有 `artifacts/index-pro.html` 支持交卷后同步完整答题记录。页面先写入
+`localStorage`，再用共享口令向 `/api/aviation-quiz/sync-ticket` 申请短期
+GET/PUT URL；基础版不会读取口令或调用该接口。
+
+签名服务测试：
+
+```bash
+PYTHONPATH=/tmp/aviation-oss-deps \
+PYTHONPYCACHEPREFIX=/tmp/aviation-oss-pycache \
+python3 -m unittest discover -s server -p 'test_*.py' -v
+```
+
+本机浏览器验收可运行：
+
+```bash
+python3 server/mock_sync_server.py
+```
+
+然后访问 `http://127.0.0.1:8010/artifacts/index-pro.html`，测试口令固定为
+`integration-test-token`。模拟服务只在内存保存记录，不读取真实 RAM 凭据。
+生产部署步骤见 `deploy/README.md`。

@@ -1,0 +1,29 @@
+[Unit]
+Description=Aviation Quiz OSS Presigned URL Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aviation-quiz-sync
+Group=aviation-quiz-sync
+WorkingDirectory=/opt/aviation-quiz-sync
+EnvironmentFile=/etc/aviation-quiz-sync/service.env
+ExecStart=/opt/aviation-quiz-sync/venv/bin/python /opt/aviation-quiz-sync/oss_sync_service.py
+Restart=on-failure
+RestartSec=3
+
+# 服务无需写磁盘；即使进程被利用，也不能修改系统目录或读取用户主目录。
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target
