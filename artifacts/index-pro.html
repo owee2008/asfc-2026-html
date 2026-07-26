@@ -2150,6 +2150,7 @@
     const WRONG_COUNTS_KEY = "aviationQuizWrongCounts";
     const RECORDS_KEY = "aviationQuizRecords";
     const SYNC_TOKEN_KEY = "aviationQuizOssSyncToken";
+    const SYNC_PROMPT_DISMISSED_KEY = "aviationQuizOssSyncPromptDismissed";
     const SYNC_OBJECT_KEY = "aviation-quiz/records.json";
     const SYNC_TICKET_PATH = "/api/aviation-quiz/sync-ticket";
     const SHUFFLE_OPTIONS_KEY = "aviationQuizShuffleOptions";
@@ -2637,6 +2638,7 @@
         导出的 aviationQuizRecords JSON 不包含该键，基础版也不会读取它。
       */
       localStorage.setItem(SYNC_TOKEN_KEY, token);
+      localStorage.removeItem(SYNC_PROMPT_DISMISSED_KEY);
     }
 
     function removeSyncToken() {
@@ -2644,6 +2646,22 @@
         localStorage.removeItem(SYNC_TOKEN_KEY);
       } catch (error) {
         // 隐私模式无法访问 localStorage 时，本页本来也不会持久保存口令。
+      }
+    }
+
+    function hasDismissedSyncPrompt() {
+      try {
+        return localStorage.getItem(SYNC_PROMPT_DISMISSED_KEY) === "1";
+      } catch (error) {
+        return true;
+      }
+    }
+
+    function markSyncPromptDismissed() {
+      try {
+        localStorage.setItem(SYNC_PROMPT_DISMISSED_KEY, "1");
+      } catch (error) {
+        // 无法持久化时仍依赖当前页面的 syncAfterTokenSave，避免关闭弹层后立即同步。
       }
     }
 
@@ -2667,6 +2685,16 @@
         syncTokenReturnFocus.focus({ preventScroll: true });
       }
       syncTokenReturnFocus = null;
+    }
+
+    function dismissSyncTokenDialog() {
+      const wasAutomaticPrompt = syncAfterTokenSave;
+      syncAfterTokenSave = false;
+      closeSyncTokenDialog();
+      if (wasAutomaticPrompt) {
+        markSyncPromptDismissed();
+        setRecordStatus("本地已保存；未设置同步口令，可随时从菜单设置");
+      }
     }
 
     function saveSyncTokenFromDialog() {
@@ -2693,8 +2721,9 @@
     function clearStoredSyncToken() {
       syncAfterTokenSave = false;
       removeSyncToken();
+      markSyncPromptDismissed();
       recordMenu.open = false;
-      setRecordStatus("同步口令已清除，交卷时会重新提示");
+      setRecordStatus("同步口令已清除；可随时从菜单重新设置");
     }
 
     function syncTicketEndpoint() {
@@ -2770,9 +2799,11 @@
     async function syncRecordsToCloud(localRecords) {
       const token = getSyncToken();
       if (!token) {
-        syncAfterTokenSave = true;
-        setRecordStatus("本地已保存，请设置口令以同步云端");
-        openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
+        setRecordStatus("本地已保存；未设置同步口令，可随时从菜单设置");
+        if (!hasDismissedSyncPrompt()) {
+          syncAfterTokenSave = true;
+          openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
+        }
         return;
       }
 
@@ -2788,6 +2819,11 @@
       } catch (error) {
         if (error && error.code === "SYNC_TOKEN_REJECTED") {
           removeSyncToken();
+          try {
+            localStorage.removeItem(SYNC_PROMPT_DISMISSED_KEY);
+          } catch (storageError) {
+            // 仍会在当前页面立即显示错误口令弹层。
+          }
           syncAfterTokenSave = true;
           setRecordStatus("同步口令无效，请重新输入");
           openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
@@ -3914,7 +3950,7 @@
     });
     clearSyncTokenBtn.addEventListener("click", clearStoredSyncToken);
     saveSyncTokenBtn.addEventListener("click", saveSyncTokenFromDialog);
-    cancelSyncTokenBtn.addEventListener("click", () => closeSyncTokenDialog());
+    cancelSyncTokenBtn.addEventListener("click", dismissSyncTokenDialog);
     syncTokenInput.addEventListener("input", () => {
       syncTokenError.textContent = "";
     });
@@ -3925,12 +3961,12 @@
       }
     });
     syncTokenBackdrop.addEventListener("click", (event) => {
-      if (event.target === syncTokenBackdrop) closeSyncTokenDialog();
+      if (event.target === syncTokenBackdrop) dismissSyncTokenDialog();
     });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !syncTokenBackdrop.hidden) {
         event.preventDefault();
-        closeSyncTokenDialog();
+        dismissSyncTokenDialog();
       }
     });
     window.addEventListener("beforeunload", (event) => {

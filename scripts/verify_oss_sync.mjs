@@ -92,6 +92,7 @@ baseScripts.forEach((script, index) => {
   'const SYNC_OBJECT_KEY = "aviation-quiz/records.json"',
   'const SYNC_TICKET_PATH = "/api/aviation-quiz/sync-ticket"',
   'const SYNC_TOKEN_KEY = "aviationQuizOssSyncToken"',
+  'const SYNC_PROMPT_DISMISSED_KEY = "aviationQuizOssSyncPromptDismissed"',
   "async function syncRecordsToCloud",
   "void syncRecordsToCloud(savedRecords)",
   'type="password" id="syncTokenInput"',
@@ -111,6 +112,46 @@ assert.equal(
 );
 
 const mainScript = proScripts[2];
+assert.ok(
+  mainScript.includes("if (!hasDismissedSyncPrompt())"),
+  "未设置口令时只能在用户尚未关闭过提醒的情况下自动弹窗",
+);
+assert.ok(
+  mainScript.includes('cancelSyncTokenBtn.addEventListener("click", dismissSyncTokenDialog)'),
+  "取消自动口令弹层后必须记住用户选择",
+);
+assert.ok(!mainScript.includes("交卷时会重新提示"), "清除口令后不应承诺每次交卷重新提示");
+
+const promptContext = {
+  localStorage: {
+    values: new Map(),
+    getItem(key) {
+      return this.values.get(key) ?? null;
+    },
+    setItem(key, value) {
+      this.values.set(key, String(value));
+    },
+  },
+  result: null,
+};
+vm.createContext(promptContext);
+vm.runInContext(
+  `
+  const SYNC_PROMPT_DISMISSED_KEY = "aviationQuizOssSyncPromptDismissed";
+  ${extractFunction(mainScript, "hasDismissedSyncPrompt")}
+  ${extractFunction(mainScript, "markSyncPromptDismissed")}
+  result = [hasDismissedSyncPrompt()];
+  markSyncPromptDismissed();
+  result.push(hasDismissedSyncPrompt());
+  `,
+  promptContext,
+);
+assert.deepEqual(
+  Array.from(promptContext.result),
+  [false, true],
+  "关闭首次提醒后必须在 localStorage 中持久抑制后续自动弹窗",
+);
+
 assert.ok(
   !base.includes("sortRelatedQuestionsByWeight"),
   "基础版没有相关题入口，不应包含专业版相关题排序逻辑",
