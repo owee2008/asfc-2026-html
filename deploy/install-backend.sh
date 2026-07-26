@@ -85,8 +85,10 @@ install -o root -g root -m 0644 \
 install -o root -g root -m 0644 \
   "${SOURCE_DIR}/deploy/nginx-location.conf" "${NGINX_SNIPPET}"
 
-if [[ ! -x "${APP_DIR}/venv/bin/python" ]]; then
-  python3 -m venv "${APP_DIR}/venv"
+if [[ ! -x "${APP_DIR}/venv/bin/python" || ! -x "${APP_DIR}/venv/bin/pip" ]]; then
+  # 例如首次部署因系统缺少 python3-venv 失败时，可能残留“有 python、无 pip”的半成品。
+  # --clear 会只重建这个明确的应用 venv，不影响系统 Python 或其他虚拟环境。
+  python3 -m venv --clear "${APP_DIR}/venv"
 fi
 "${APP_DIR}/venv/bin/pip" install --disable-pip-version-check \
   --requirement "${APP_DIR}/requirements.txt"
