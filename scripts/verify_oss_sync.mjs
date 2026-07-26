@@ -111,6 +111,39 @@ assert.equal(
 );
 
 const mainScript = proScripts[2];
+assert.ok(
+  !base.includes("sortRelatedQuestionsByWeight"),
+  "基础版没有相关题入口，不应包含专业版相关题排序逻辑",
+);
+
+const relatedSortContext = { result: null };
+vm.createContext(relatedSortContext);
+vm.runInContext(
+  `
+  const BASE_QUESTION_WEIGHT = 1;
+  ${extractFunction(mainScript, "sortRelatedQuestionsByWeight")}
+  const questions = [{id: "same-a"}, {id: "high"}, {id: "same-b"}, {id: "medium"}, {id: "new"}];
+  result = {
+    sortedIds: sortRelatedQuestionsByWeight(
+      questions,
+      {high: 3.4, "same-a": 2.6, "same-b": 2.6, medium: 1.8}
+    ).map((question) => question.id),
+    originalIds: questions.map((question) => question.id)
+  };
+  `,
+  relatedSortContext,
+);
+assert.deepEqual(
+  Array.from(relatedSortContext.result.sortedIds),
+  ["high", "same-a", "same-b", "medium", "new"],
+  "相关题应按错误权重降序排列，同权重保留题组原顺序，无历史题使用基础权重",
+);
+assert.deepEqual(
+  Array.from(relatedSortContext.result.originalIds),
+  ["same-a", "high", "same-b", "medium", "new"],
+  "相关题排序不应修改原题组数组",
+);
+
 const mergeSource = [
   extractFunction(mainScript, "defaultRecords"),
   extractFunction(mainScript, "normalizeRecords"),

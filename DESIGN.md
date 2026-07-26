@@ -50,7 +50,7 @@
 ## Accessibility
 - Target standard: 基础 WCAG 2.1 AA 交互要求
 - Keyboard/focus behavior: “菜单”可聚焦并用回车/空格打开；隐藏主题菜单提供 Alt/Option+Shift+R 备用入口；菜单打开后聚焦当前主题，切换主题时保持面板打开以便继续进入检查模式，Escape或点击外部关闭并将焦点返回标题；从检查模式返回后焦点回到页面标题
-- Review accessibility: 检查模式不创建可误操作的答题单选框；正确答案同时使用绿色边框、加粗文字和“正确”徽标；高级版交卷后仅在存在已确认映射时显示相关题入口，基础版不显示该入口；待修按钮使用 `aria-pressed`，搜索结果数量使用 `aria-live`
+- Review accessibility: 检查模式不创建可误操作的答题单选框；正确答案同时使用绿色边框、加粗文字和“正确”徽标；高级版交卷后仅在存在已确认映射时显示相关题入口，弹窗每次打开按当前错误权重降序排列且同权重保留题组原顺序，基础版不显示该入口；待修按钮使用 `aria-pressed`，搜索结果数量使用 `aria-live`
 - Contrast/readability: 正文使用深蓝黑，头部辅助文字使用浅蓝白；选中状态同时使用边框、底色和原生选框，不依赖单一颜色
 - Screen-reader semantics: “菜单”使用 `aria-expanded`、`aria-controls`；记录子菜单使用原生 `details/summary` 语义；主题面板使用 `dialog`、`aria-modal`、标题说明和 `aria-pressed` 主题按钮
 - Reduced motion and sensory considerations: 不依赖动画或颜色单独表达状态；最后一分钟除颜色外仍保留计时文字；系统启用“减少动态效果”后跳过档案箱过场，并将其余动画、延迟和循环统一缩短到近乎静止，滚动恢复即时跳转

@@ -3391,10 +3391,31 @@
       return card;
     }
 
+    function sortRelatedQuestionsByWeight(questions, questionWeights) {
+      /*
+        相关题只在弹窗打开时按当前错误权重排序，答题过程中不移动已展示的卡片。
+        数据示例：77-6 权重为3.4、77-5权重为1.8时，77-6排在前面；
+        两题同为3.4时保留题组原顺序，避免每次打开弹窗时出现无意义跳动。
+      */
+      return questions
+        .map((question, originalIndex) => ({ question, originalIndex }))
+        .sort((left, right) => {
+          const leftWeight = Number(questionWeights[left.question.id] ?? BASE_QUESTION_WEIGHT);
+          const rightWeight = Number(questionWeights[right.question.id] ?? BASE_QUESTION_WEIGHT);
+          return rightWeight - leftWeight || left.originalIndex - right.originalIndex;
+        })
+        .map(({ question }) => question);
+    }
+
     function openRelatedDialog(questionId, triggerButton) {
-      const relatedQuestions = Array.from(RELATED_QUESTION_IDS.get(questionId) || [])
-        .map((id) => QUESTION_BY_ID.get(id))
-        .filter(Boolean);
+      // 每次打开只读取一次记录并计算一次权重，避免排序比较过程中反复访问 localStorage。
+      const questionWeights = buildQuestionWeights(getRecords());
+      const relatedQuestions = sortRelatedQuestionsByWeight(
+        Array.from(RELATED_QUESTION_IDS.get(questionId) || [])
+          .map((id) => QUESTION_BY_ID.get(id))
+          .filter(Boolean),
+        questionWeights
+      );
       relatedDialogTrigger = triggerButton;
       relatedDialogTitle.textContent = `${questionId} 的相关题目（${relatedQuestions.length}）`;
       relatedDialogContent.innerHTML = "";
