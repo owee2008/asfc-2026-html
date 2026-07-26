@@ -1,0 +1,581 @@
+<!doctype html>
+<!-- 独立统计成果物：读取浏览器本地记录，不作为题目数据源。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>航空知识错题统计</title>
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --panel: #fff;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #d9dee8;
+      --accent: #246b68;
+      --bad: #9a4f00;
+      --bar: #e08a00;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    main {
+      width: min(1180px, calc(100vw - 32px));
+      margin: 24px auto 40px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      letter-spacing: 0;
+    }
+
+    .meta {
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    .toolbar,
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(23, 32, 51, 0.06);
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    input::file-selector-button {
+      height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 700;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+
+    input::file-selector-button:hover { border-color: var(--accent); }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      background: #f9fafc;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 26px;
+      margin-top: 4px;
+    }
+
+    .chart-wrap {
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .chart-svg {
+      display: block;
+      width: 100%;
+      min-width: 680px;
+      height: 320px;
+    }
+
+    .axis-text {
+      fill: var(--muted);
+      font-size: 12px;
+    }
+
+    .chart-grid { stroke: #e8ebf2; stroke-width: 1; }
+    .chart-axis { stroke: #c7cedb; stroke-width: 1; }
+    .trend-bar { fill: rgba(224, 138, 0, 0.72); }
+    .trend-line { fill: none; stroke: var(--accent); stroke-width: 3; }
+    .trend-point { fill: var(--accent); stroke: #fff; stroke-width: 2; }
+
+    .distribution-chart {
+      display: grid;
+      gap: 10px;
+    }
+
+    .control-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    select {
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      padding: 0 8px;
+    }
+
+    .heatmap {
+      display: grid;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .heatmap-row {
+      display: grid;
+      grid-template-columns: 92px repeat(var(--exam-count), 28px);
+      gap: 4px;
+      align-items: center;
+      min-width: max-content;
+    }
+
+    .heatmap-label {
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+      overflow-wrap: anywhere;
+    }
+
+    .heatmap-cell {
+      width: 28px;
+      height: 24px;
+      border: 1px solid #e8ebf2;
+      border-radius: 4px;
+      background: #f3f5f9;
+    }
+
+    .heatmap-head {
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .heatmap-wrong { background: #e08a00; border-color: #c77300; }
+    .heatmap-correct { background: #dbeee7; border-color: #c6e4d8; }
+    .heatmap-missing { background: #f4f6fa; border-color: #edf0f5; }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+
+    .legend-swatch {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      vertical-align: -2px;
+      margin-right: 4px;
+    }
+
+    .scatter-dot-61 { fill: #246b68; }
+    .scatter-dot-77 { fill: #b35c00; }
+    .scatter-dot-155 { fill: #4b6cb7; }
+    .scatter-dot-other { fill: #7a5a9e; }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: minmax(72px, 100px) 1fr minmax(42px, auto);
+      gap: 10px;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .bar-label {
+      font-weight: 900;
+      overflow-wrap: anywhere;
+    }
+
+    .bar-track {
+      height: 22px;
+      border-radius: 999px;
+      background: #edf0f5;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--bar), #f4c44e);
+      min-width: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f1f4f8;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .stem {
+      max-width: 460px;
+      white-space: pre-wrap;
+    }
+
+    .muted { color: var(--muted); }
+    .bad { color: var(--bad); font-weight: 900; }
+
+    @media (max-width: 760px) {
+      .chart-svg { min-width: 620px; }
+
+      .bar-row { grid-template-columns: 74px 1fr 34px; }
+
+      table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+
+      .stem { white-space: normal; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>航空知识错题统计</h1>
+    <div class="meta" id="meta">正在读取浏览器本地记录；也可以手动选择 JSON 记录文件。</div>
+    <section class="toolbar">
+      <input type="file" id="fileInput" accept="application/json,.json">
+      <span class="muted">数据来源：浏览器记录或 JSON 记录文件</span>
+    </section>
+    <section class="summary card" id="summary"></section>
+    <section class="card">
+      <h2>每次错题数量走势</h2>
+      <div class="chart-wrap" id="trend"></div>
+    </section>
+    <section class="card">
+      <h2>每题错题热力图</h2>
+      <div class="control-row">
+        <label>题目数量
+          <select id="heatmapLimit">
+            <option value="30" selected>Top 30</option>
+            <option value="50">Top 50</option>
+            <option value="100">Top 100</option>
+            <option value="all">全部错题</option>
+          </select>
+        </label>
+      </div>
+      <div class="heatmap" id="heatmap"></div>
+      <div class="legend">
+        <span><span class="legend-swatch heatmap-wrong"></span>当次答错</span>
+        <span><span class="legend-swatch heatmap-correct"></span>当次答对</span>
+        <span><span class="legend-swatch heatmap-missing"></span>未抽到</span>
+      </div>
+    </section>
+    <section class="card">
+      <h2>题目错题散点图</h2>
+      <div class="meta">横轴表示该题在历史考试中被抽到并作答的次数；纵轴表示错题率；点越大表示累计错题次数越多。</div>
+      <div class="chart-wrap" id="scatter"></div>
+      <div class="legend">
+        <span><span class="legend-swatch" style="background:#246b68"></span>61题库</span>
+        <span><span class="legend-swatch" style="background:#b35c00"></span>77题库</span>
+        <span><span class="legend-swatch" style="background:#4b6cb7"></span>155题库</span>
+      </div>
+    </section>
+    <section class="card">
+      <h2>题目错题分布 Top 20</h2>
+      <div class="distribution-chart" id="distributionChart"></div>
+    </section>
+    <section class="card">
+      <h2>题目错题明细</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>题号</th>
+            <th>错题次数</th>
+            <th>题目</th>
+            <th>最近选错</th>
+            <th>正确答案</th>
+          </tr>
+        </thead>
+        <tbody id="distribution"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const RECORDS_KEY = "aviationQuizRecords";
+    let activeRecords = null;
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[char]));
+    const normalizeRecords = (value) => ({
+      version: 1,
+      createdAt: value && value.createdAt || "",
+      updatedAt: value && value.updatedAt || "",
+      wrongCounts: value && value.wrongCounts && typeof value.wrongCounts === "object" ? value.wrongCounts : {},
+      exams: value && Array.isArray(value.exams) ? value.exams : []
+    });
+    const fmt = (value) => {
+      if (!value) return "";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("zh-CN", { hour12: false });
+    };
+
+    function wrongEntries(exam) {
+      if (Array.isArray(exam.wrongQuestions) && exam.wrongQuestions.length) return exam.wrongQuestions;
+      if (!Array.isArray(exam.questions)) return [];
+      return exam.questions
+        .filter((item) => item && item.isCorrect === false)
+        .map((item) => ({
+          ...item,
+          stem: "",
+          selectedText: item.selected || [],
+          correctAnswerText: item.correctAnswers || []
+        }));
+    }
+
+    function questionSource(id) {
+      const source = String(id || "").split("-")[0];
+      return source || "other";
+    }
+
+    function buildQuestionStats(exams) {
+      const byQuestion = new Map();
+      exams.forEach((exam, examIndex) => {
+        if (Array.isArray(exam.questions)) {
+          exam.questions.forEach((item) => {
+            if (!item || !item.id) return;
+            const previous = byQuestion.get(item.id) || {
+              id: item.id,
+              source: questionSource(item.id),
+              attempts: 0,
+              count: 0,
+              wrongRate: 0,
+              stem: "",
+              selected: "",
+              answer: "",
+              lastAt: "",
+              byExam: new Map()
+            };
+            previous.attempts += 1;
+            previous.byExam.set(examIndex, item.isCorrect === false ? "wrong" : "correct");
+            if (item.isCorrect === false) previous.count += 1;
+            byQuestion.set(item.id, previous);
+          });
+        }
+        wrongEntries(exam).forEach((item) => {
+          const id = item.id || "未知题号";
+          const previous = byQuestion.get(id) || {
+            id,
+            source: questionSource(id),
+            attempts: 0,
+            count: 0,
+            wrongRate: 0,
+            stem: "",
+            selected: "",
+            answer: "",
+            lastAt: "",
+            byExam: new Map()
+          };
+          if (!previous.byExam.has(examIndex)) {
+            previous.byExam.set(examIndex, "wrong");
+            previous.attempts += 1;
+            previous.count += 1;
+          }
+          previous.stem = item.stem || previous.stem;
+          previous.selected = Array.isArray(item.selectedText) ? item.selectedText.join("；") : (Array.isArray(item.selected) ? item.selected.join("；") : "");
+          previous.answer = Array.isArray(item.correctAnswerText) ? item.correctAnswerText.join("；") : (Array.isArray(item.correctAnswers) ? item.correctAnswers.join("；") : "");
+          previous.lastAt = exam.completedAt || previous.lastAt;
+          byQuestion.set(id, previous);
+        });
+      });
+      return Array.from(byQuestion.values()).map((item) => ({
+        ...item,
+        wrongRate: item.attempts ? item.count / item.attempts : 0
+      })).sort((a, b) => b.count - a.count || b.wrongRate - a.wrongRate || String(a.id).localeCompare(String(b.id)));
+    }
+
+    function renderTrendChart(exams) {
+      if (!exams.length) return '<p class="muted">暂无考试记录。</p>';
+      const width = Math.max(680, exams.length * 72 + 120);
+      const height = 320;
+      const pad = { left: 44, right: 24, top: 24, bottom: 58 };
+      const chartWidth = width - pad.left - pad.right;
+      const chartHeight = height - pad.top - pad.bottom;
+      const values = exams.map((exam) => Number(exam.wrong || wrongEntries(exam).length || 0));
+      const maxWrong = Math.max(1, ...values);
+      const step = exams.length > 1 ? chartWidth / (exams.length - 1) : chartWidth;
+      const barWidth = Math.min(34, Math.max(16, chartWidth / Math.max(exams.length, 1) * 0.42));
+      const y = (value) => pad.top + chartHeight - (value / maxWrong) * chartHeight;
+      const x = (index) => pad.left + (exams.length > 1 ? index * step : chartWidth / 2);
+      const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+        const gy = pad.top + chartHeight - ratio * chartHeight;
+        const label = Math.round(maxWrong * ratio);
+        return `<line class="chart-grid" x1="${pad.left}" y1="${gy}" x2="${width - pad.right}" y2="${gy}"></line><text class="axis-text" x="${pad.left - 8}" y="${gy + 4}" text-anchor="end">${label}</text>`;
+      }).join("");
+      const bars = values.map((value, index) => {
+        const bx = x(index) - barWidth / 2;
+        const by = y(value);
+        const bh = pad.top + chartHeight - by;
+        return `<rect class="trend-bar" x="${bx}" y="${by}" width="${barWidth}" height="${Math.max(2, bh)}" rx="4"></rect>`;
+      }).join("");
+      const points = values.map((value, index) => `${x(index)},${y(value)}`).join(" ");
+      const dots = values.map((value, index) => `<circle class="trend-point" cx="${x(index)}" cy="${y(value)}" r="4"><title>第 ${index + 1} 次：${value} 题</title></circle>`).join("");
+      const labels = exams.map((exam, index) => {
+        const label = exams.length > 10 ? `#${index + 1}` : fmt(exam.completedAt).slice(5, 16);
+        return `<text class="axis-text" x="${x(index)}" y="${height - 24}" text-anchor="middle">${escapeHtml(label)}</text><text class="axis-text" x="${x(index)}" y="${height - 8}" text-anchor="middle">${values[index]}题</text>`;
+      }).join("");
+      return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="每次错题数量走势">${grid}<line class="chart-axis" x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${pad.top + chartHeight}"></line><line class="chart-axis" x1="${pad.left}" y1="${pad.top + chartHeight}" x2="${width - pad.right}" y2="${pad.top + chartHeight}"></line>${bars}<polyline class="trend-line" points="${points}"></polyline>${dots}${labels}<text class="axis-text" x="${pad.left}" y="14">错题数</text></svg>`;
+    }
+
+    function renderDistributionChart(items) {
+      if (!items.length) return '<p class="muted">暂无错题记录。</p>';
+      const topItems = items.filter((item) => item.count > 0).slice(0, 20);
+      if (!topItems.length) return '<p class="muted">暂无错题记录。</p>';
+      const maxCount = Math.max(1, ...topItems.map((item) => item.count));
+      return topItems.map((item) => {
+        const percent = Math.max(3, Math.round((item.count / maxCount) * 100));
+        const title = item.stem || "旧记录未保存题干";
+        return `<div class="bar-row" title="${escapeHtml(title)}"><div class="bar-label">${escapeHtml(item.id)}</div><div class="bar-track"><div class="bar-fill" style="width:${percent}%"></div></div><div class="bad">${item.count} 次</div></div>`;
+      }).join("");
+    }
+
+    function renderHeatmap(exams, items) {
+      const wrongItems = items.filter((item) => item.count > 0);
+      if (!exams.length || !wrongItems.length) return '<p class="muted">暂无错题热力数据。</p>';
+      const limitValue = document.getElementById("heatmapLimit").value;
+      const limit = limitValue === "all" ? wrongItems.length : Number(limitValue);
+      const selected = wrongItems.slice(0, limit);
+      const header = '<div class="heatmap-row" style="--exam-count:' + exams.length + '"><div></div>' + exams.map((exam, index) => '<div class="heatmap-head" title="' + escapeHtml(fmt(exam.completedAt)) + '">#' + (index + 1) + '</div>').join("") + '</div>';
+      const rows = selected.map((item) => {
+        const cells = exams.map((exam, index) => {
+          const state = item.byExam.get(index) || "missing";
+          const label = state === "wrong" ? "答错" : (state === "correct" ? "答对" : "未抽到");
+          return '<div class="heatmap-cell heatmap-' + state + '" title="' + escapeHtml(item.id + ' 第' + (index + 1) + '次 ' + label + '，错题率 ' + Math.round(item.wrongRate * 100) + '%') + '"></div>';
+        }).join("");
+        return '<div class="heatmap-row" style="--exam-count:' + exams.length + '"><div class="heatmap-label" title="' + escapeHtml(item.stem || item.id) + '">' + escapeHtml(item.id) + '</div>' + cells + '</div>';
+      }).join("");
+      return header + rows;
+    }
+
+    function renderScatterChart(items) {
+      const plotted = items.filter((item) => item.attempts > 0 && item.count > 0);
+      if (!plotted.length) return '<p class="muted">暂无错题散点数据。</p>';
+      const width = 620;
+      const height = 320;
+      const pad = { left: 48, right: 24, top: 24, bottom: 52 };
+      const chartWidth = width - pad.left - pad.right;
+      const chartHeight = height - pad.top - pad.bottom;
+      const maxAttempts = Math.max(1, ...plotted.map((item) => item.attempts));
+      const maxWrong = Math.max(1, ...plotted.map((item) => item.count));
+      const x = (value) => pad.left + (value / maxAttempts) * chartWidth;
+      const y = (value) => pad.top + chartHeight - value * chartHeight;
+      const radius = (item) => 4 + Math.sqrt(item.count / maxWrong) * 10;
+      const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+        const gy = pad.top + chartHeight - ratio * chartHeight;
+        return '<line class="chart-grid" x1="' + pad.left + '" y1="' + gy + '" x2="' + (width - pad.right) + '" y2="' + gy + '"></line><text class="axis-text" x="' + (pad.left - 8) + '" y="' + (gy + 4) + '" text-anchor="end">' + Math.round(ratio * 100) + '%</text>';
+      }).join("");
+      const xLabels = [0, 0.5, 1].map((ratio) => {
+        const gx = pad.left + ratio * chartWidth;
+        return '<text class="axis-text" x="' + gx + '" y="' + (height - 22) + '" text-anchor="middle">' + Math.round(maxAttempts * ratio) + '</text>';
+      }).join("");
+      const dots = plotted.map((item) => {
+        const sourceClass = ["61", "77", "155"].includes(item.source) ? item.source : "other";
+        const title = item.id + ' 出现 ' + item.attempts + ' 次，错 ' + item.count + ' 次，错题率 ' + Math.round(item.wrongRate * 100) + '%\\n' + (item.stem || "");
+        return '<circle class="scatter-dot-' + sourceClass + '" cx="' + x(item.attempts) + '" cy="' + y(item.wrongRate) + '" r="' + radius(item).toFixed(1) + '" opacity="0.82"><title>' + escapeHtml(title) + '</title></circle>';
+      }).join("");
+      return '<svg class="chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="题目错题散点图">' + grid + '<line class="chart-axis" x1="' + pad.left + '" y1="' + pad.top + '" x2="' + pad.left + '" y2="' + (pad.top + chartHeight) + '"></line><line class="chart-axis" x1="' + pad.left + '" y1="' + (pad.top + chartHeight) + '" x2="' + (width - pad.right) + '" y2="' + (pad.top + chartHeight) + '"></line>' + dots + xLabels + '<text class="axis-text" x="' + (pad.left + chartWidth / 2) + '" y="' + (height - 4) + '" text-anchor="middle">出现次数</text><text class="axis-text" x="' + pad.left + '" y="14">错题率</text></svg>';
+    }
+
+    function render(records) {
+      const data = normalizeRecords(records);
+      const exams = data.exams.slice().sort((a, b) => String(a.completedAt || "").localeCompare(String(b.completedAt || "")));
+      const wrongTotal = exams.reduce((sum, exam) => sum + Number(exam.wrong || wrongEntries(exam).length || 0), 0);
+      const answeredTotal = exams.reduce((sum, exam) => sum + Number(exam.total || 0), 0);
+      const questionStats = buildQuestionStats(exams);
+
+      document.getElementById("summary").innerHTML = [
+        ["考试次数", exams.length],
+        ["累计答题", answeredTotal],
+        ["累计错题", wrongTotal],
+        ["涉及错题题目", Object.keys(data.wrongCounts).filter((id) => Number(data.wrongCounts[id]) > 0).length]
+      ].map(([label, value]) => `<div class="metric"><span class="muted">${label}</span><strong>${value}</strong></div>`).join("");
+
+      document.getElementById("trend").innerHTML = renderTrendChart(exams);
+      document.getElementById("heatmap").innerHTML = renderHeatmap(exams, questionStats);
+      document.getElementById("scatter").innerHTML = renderScatterChart(questionStats);
+      document.getElementById("distributionChart").innerHTML = renderDistributionChart(questionStats);
+
+      document.getElementById("distribution").innerHTML = questionStats
+        .map((item) => (
+          `<tr><td>${escapeHtml(item.id)}</td><td class="bad">${item.count}</td><td class="stem">${escapeHtml(item.stem || "旧记录未保存题干")}</td><td>${escapeHtml(item.selected || "未作答")}<div class="muted">${escapeHtml(fmt(item.lastAt))}</div></td><td>${escapeHtml(item.answer)}</td></tr>`
+        )).join("") || '<tr><td colspan="5" class="muted">暂无错题记录。</td></tr>';
+
+      document.getElementById("meta").textContent = "记录更新时间：" + (fmt(data.updatedAt) || "未知") + "；统计生成于：" + new Date().toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function readStoredRecords() {
+      try {
+        const value = localStorage.getItem(RECORDS_KEY);
+        return value ? JSON.parse(value) : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    document.getElementById("fileInput").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      activeRecords = JSON.parse(await file.text());
+      render(activeRecords);
+    });
+    document.getElementById("heatmapLimit").addEventListener("change", () => {
+      if (activeRecords) render(activeRecords);
+    });
+
+    activeRecords = readStoredRecords() || { wrongCounts: {}, exams: [] };
+    render(activeRecords);
+  </script>
+</body>
+</html>

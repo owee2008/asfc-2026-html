@@ -1,0 +1,64 @@
+/*
+  可部署成果物：与同目录 index-pro.html 一起发布，保留相对引用路径。
+  答案补充图片统一配置：键为题库中的稳定题号，值为该题答案区展示的图片列表。
+  例如同一知识点有两张图时，按讲解顺序写入同一数组；页面会在答案和解析之后依次展示。
+  后续只需追加题号或图片对象，不要把答案图片混入 QUESTION_BANK 的题干 images 字段。
+*/
+window.ANSWER_IMAGES = {
+  "155-64": [
+    {
+      knowledgePoint: "整流片",
+      url: "https://bee-reg-ab.imagency.cn/p/d5474656a1534dc842eaef7027bbefbe.png",
+      alt: "飞机机翼、发动机和起落架整流片位置及气流作用示意图",
+      caption: "整流片让局部气流更平顺，从而减小阻力和噪声"
+    }
+  ],
+  "155-108": [
+    {
+      knowledgePoint: "涡流器",
+      url: "https://bee-reg-ab.imagency.cn/p/87a71abb2540ac1843ddf683363cd692.png",
+      alt: "飞机发动机燃烧室涡流器、旋流空气和中心回流区示意图",
+      caption: "涡流器在燃烧室入口组织旋流并形成中心回流区"
+    },
+    {
+      knowledgePoint: "涡流器",
+      url: "https://bee-reg-ab.imagency.cn/p/8de984410f87e6ad5f804a9566dc04ca.png",
+      alt: "燃烧室内涡流器、燃油喷嘴、旋流空气和稳定火焰剖面图",
+      caption: "旋流促进空气与燃油混合，并帮助火焰稳定燃烧"
+    }
+  ]
+};
+
+/*
+  将指定题号的图片安全追加到答案容器中。
+  例如 155-108 有两张图时生成两个 figure；某张图床图片加载失败时只隐藏该图，不影响答案文字。
+*/
+window.appendAnswerImages = function appendAnswerImages(container, question) {
+  const images = window.ANSWER_IMAGES[question.id] || [];
+  if (images.length === 0) return;
+
+  const gallery = document.createElement("div");
+  gallery.className = "answer-images";
+  gallery.setAttribute("aria-label", `${question.id} 答案补充图片`);
+
+  images.forEach((item, index) => {
+    const figure = document.createElement("figure");
+    figure.className = "answer-image";
+    const image = document.createElement("img");
+    image.src = item.url;
+    image.alt = item.alt || `${item.knowledgePoint || question.id}答案补充图${index + 1}`;
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.addEventListener("error", () => { figure.hidden = true; });
+    figure.appendChild(image);
+
+    if (item.caption) {
+      const caption = document.createElement("figcaption");
+      caption.textContent = item.caption;
+      figure.appendChild(caption);
+    }
+    gallery.appendChild(figure);
+  });
+
+  container.appendChild(gallery);
+};
