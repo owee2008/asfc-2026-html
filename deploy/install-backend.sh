@@ -112,7 +112,19 @@ chown root:root "${CONFIG_DIR}/service.env"
 chmod 0600 "${CONFIG_DIR}/service.env"
 systemctl enable --now aviation-oss-sync.service
 
-curl -fsS --max-time 5 http://127.0.0.1:8765/api/aviation-quiz/health
+health_ready=false
+for attempt in {1..10}; do
+  # 首次安装依赖后 Python 冷启动可能超过瞬时检查，例如第 2 次请求才成功。
+  if curl -fsS --max-time 2 http://127.0.0.1:8765/api/aviation-quiz/health; then
+    health_ready=true
+    break
+  fi
+  sleep 1
+done
+if [[ "${health_ready}" != "true" ]]; then
+  echo "服务启动后 10 次健康检查均失败，请查看 systemctl status aviation-oss-sync.service。" >&2
+  exit 1
+fi
 echo
 echo "后端安装完成；Nginx server 块仍需 include ${NGINX_SNIPPET}"
 echo "修改 Nginx 前请另行备份站点配置并执行 nginx -t。"
