@@ -65,6 +65,25 @@ sudo chmod 0600 /etc/aviation-quiz-sync/service.env
 include /etc/nginx/snippets/aviation-quiz-sync-location.conf;
 ```
 
+如果现有 `server` 块用下列规则全局限制方法：
+
+```nginx
+if ($request_method !~ ^(GET|HEAD)$) {
+    return 405;
+}
+```
+
+必须把它替换为：
+
+```nginx
+if ($aviation_quiz_method_blocked) {
+    return 405;
+}
+```
+
+`nginx-rate-limit.conf` 中的 `map` 仍会拒绝所有其他 POST，仅允许
+`POST /api/aviation-quiz/sync-ticket`。不要直接删除原有方法限制。
+
 必须先验证再 reload：
 
 ```bash
