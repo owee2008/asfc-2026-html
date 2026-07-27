@@ -309,89 +309,6 @@
       text-wrap: balance;
     }
 
-    /* 隐藏入口文字保持标题的原始外观、字距与换行行为，不通过光标或颜色泄露彩蛋位置。 */
-    .secret-title-part {
-      color: inherit;
-      font: inherit;
-      letter-spacing: inherit;
-      cursor: inherit;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    /* RGB 主题菜单只有完成隐藏序列或使用键盘快捷键后才进入视口。 */
-    .theme-menu-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-      opacity: 0;
-      background: rgba(4, 23, 42, 0.56);
-      backdrop-filter: blur(8px);
-      transition: opacity var(--motion-fast) ease;
-    }
-
-    /*
-      不能只依赖浏览器自带的 [hidden] 样式：本组件同时声明了 display:grid，
-      某些本地 file:// 页面环境会让透明的全屏层继续参与命中测试，导致下方选项无法点击。
-      因此隐藏时同时强制 display:none 和 pointer-events:none，只有 active 状态才接收交互。
-    */
-    .theme-menu-backdrop[hidden] {
-      display: none !important;
-      pointer-events: none !important;
-    }
-
-    .theme-menu-backdrop.active {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .theme-menu-backdrop.closing {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .theme-menu {
-      position: relative;
-      width: min(390px, calc(100vw - 32px));
-      overflow: hidden;
-      padding: 24px;
-      border: 1px solid rgba(188, 234, 255, 0.42);
-      border-radius: var(--radius-lg);
-      background: rgba(8, 46, 82, 0.97);
-      color: #fff;
-      box-shadow: 0 24px 70px rgba(2, 20, 37, 0.38);
-      transform: translateY(14px) scale(0.975);
-      transition: transform var(--motion-base) var(--ease-out), opacity var(--motion-fast) ease;
-    }
-
-    .theme-menu::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto;
-      height: 4px;
-      background: linear-gradient(90deg, #25e6ff, #6c63ff 48%, #ff3dad 78%, #25e6ff);
-      background-size: 220% 100%;
-      animation: energyFlow 6s linear infinite;
-    }
-
-    .theme-menu-backdrop.active .theme-menu { transform: translateY(0) scale(1); }
-    .theme-menu-backdrop.closing .theme-menu {
-      opacity: 0;
-      transform: translateY(8px) scale(0.985);
-    }
-    .theme-menu h2 { margin: 0 0 8px; font-size: 22px; }
-    .theme-menu p { margin: 0 0 20px; color: #c8dced; font-size: 14px; line-height: 1.6; }
-
-    .theme-section-title {
-      margin: 0 0 9px;
-      color: #eaf7ff;
-      font-size: 12px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-
     .theme-choices {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -424,14 +341,6 @@
       -webkit-background-clip: text;
       animation: energyFlow 6s linear infinite;
     }
-
-    .hidden-mode-actions {
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(188, 234, 255, 0.2);
-    }
-
-    .hidden-mode-actions .theme-section-title { margin-bottom: 10px; }
 
     .question-count-setting {
       display: grid;
@@ -481,16 +390,8 @@
       box-shadow: inset 0 0 0 1px rgba(130, 206, 255, 0.58), 0 0 20px rgba(89, 199, 255, 0.14);
     }
 
-    .theme-menu-close {
-      width: 100%;
-      margin-top: 12px;
-      border-color: rgba(255, 255, 255, 0.2);
-      background: transparent;
-      color: #c8dced;
-    }
-
     /*
-      隐藏主题改为“分区响应式灯效”：默认题卡保持低亮，只有鼠标悬停或键盘焦点所在题卡激活。
+      RGB 主题使用“分区响应式灯效”：默认题卡保持低亮，只有鼠标悬停或键盘焦点所在题卡激活。
       冷青代表当前交互，紫红仅作为能量尾迹；不让所有题卡同时播放彩虹动画。
     */
     html[data-theme="rgb"] {
@@ -755,14 +656,82 @@
       flex: 0 0 auto;
     }
 
-    .more-button { display: none; }
+    .more-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
 
     .more-panel {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 30;
+      width: min(390px, calc(100vw - 32px));
+      max-height: min(76vh, 680px);
+      overflow-y: auto;
+      padding: 14px;
+      align-items: stretch;
+      flex-direction: column;
+      gap: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      overscroll-behavior: contain;
     }
+
+    .actions.more-open .more-panel {
+      display: flex;
+      animation: panelReveal 0.2s ease-out both;
+    }
+
+    .menu-section {
+      min-width: 0;
+      padding: 12px;
+      display: grid;
+      gap: 9px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--paper);
+    }
+
+    .menu-section h2 {
+      margin: 0;
+      color: var(--navy);
+      font-size: 14px;
+      line-height: 1.3;
+    }
+
+    .more-panel .question-count-setting {
+      margin: 0;
+      border-color: var(--line);
+      background: var(--panel);
+    }
+
+    .more-panel .question-count-setting select {
+      border-color: var(--line);
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .more-panel .question-count-setting small,
+    .more-panel .theme-choice small,
+    .more-panel .hidden-mode-action small { color: var(--muted); }
+
+    .more-panel .strategy-control,
+    .more-panel .toggle { width: 100%; justify-content: space-between; }
+
+    .more-panel .theme-choice,
+    .more-panel .hidden-mode-action {
+      border-color: var(--line);
+      background: var(--panel);
+      color: var(--ink);
+    }
+
+    .more-panel [data-menu-section="sync"] button { width: 100%; }
 
     .strategy-control {
       display: inline-flex;
@@ -779,7 +748,7 @@
     }
 
     .strategy-control select {
-      max-width: 104px;
+      max-width: 132px;
       border: 0;
       background: transparent;
       color: var(--ink);
@@ -787,10 +756,6 @@
       font-weight: 700;
       cursor: pointer;
       outline: none;
-    }
-
-    .record-menu {
-      position: relative;
     }
 
     .record-menu summary {
@@ -813,55 +778,19 @@
     .record-menu[open] summary { border-color: var(--accent); }
 
     .record-menu-items {
-      position: absolute;
-      top: calc(100% + 6px);
-      right: 0;
-      z-index: 40;
-      min-width: 132px;
-      padding: 6px;
-      display: grid;
+      padding-top: 9px;
+      display: none;
       gap: 6px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--panel);
-      box-shadow: var(--shadow);
     }
+
+    .record-menu[open] .record-menu-items { display: grid; }
 
     .record-menu-items button {
       width: 100%;
       text-align: left;
-      white-space: nowrap;
     }
 
-    .actions.quiz-active {
-      flex-wrap: nowrap;
-    }
-
-    .actions.quiz-active .more-button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .actions.quiz-active .more-panel {
-      display: none;
-      position: absolute;
-      top: calc(100% + 8px);
-      right: 0;
-      z-index: 30;
-      width: min(360px, calc(100vw - 32px));
-      padding: 14px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--panel);
-      color: var(--ink);
-      box-shadow: var(--shadow);
-    }
-
-    .actions.quiz-active.more-open .more-panel {
-      display: flex;
-      animation: panelReveal 0.2s ease-out both;
-    }
+    .actions.quiz-active { flex-wrap: nowrap; }
 
     .record-menu[open] .record-menu-items {
       animation: panelReveal 0.2s ease-out both;
@@ -988,7 +917,6 @@
       font-weight: 900;
       text-align: center;
       font-variant-numeric: tabular-nums;
-      /* 倒计时是隐藏入口最后两步，禁止双击时选择文字，但不改变其视觉和计时语义。 */
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
@@ -1779,8 +1707,7 @@
     body.review-mode .footer-actions { display: none; }
     body.review-mode main { margin-top: 18px; }
     body.review-mode .paper { gap: 12px; }
-    body.review-mode .more-panel .strategy-control,
-    body.review-mode .more-panel .toggle { display: none; }
+    body.review-mode .more-panel [data-menu-section="training"] { display: none; }
     body.review-mode .question {
       padding: 18px 20px;
       border-radius: 14px;
@@ -2104,7 +2031,6 @@
       .more-button { padding-inline: 12px; }
       .type { line-height: 1.55; }
       .wrong-count { margin-left: 0; }
-      .theme-menu { padding: 20px; }
       .theme-choices { grid-template-columns: 1fr; }
       .theme-choice { min-height: 64px; }
       body.review-mode .question { padding: 16px 14px 16px 17px; }
@@ -2140,7 +2066,7 @@
   <header>
     <div class="bar">
       <div>
-        <h1 id="themeTitle" tabindex="-1"><span class="secret-title-part" data-secret-step="aviation">航空</span>知识<span class="secret-title-part" data-secret-step="random">随机</span><span id="questionCountTitle">10</span>题限时<span class="secret-title-part" data-secret-step="quiz">答题</span></h1>
+        <h1 id="themeTitle" tabindex="-1">航空知识随机<span id="questionCountTitle">10</span>题限时答题</h1>
         <div class="meta" id="meta"></div>
       </div>
       <div class="actions" id="headerActions">
@@ -2148,29 +2074,51 @@
         <div class="quiz-progress" id="quizProgress" aria-label="答题进度" aria-live="polite" hidden>0/10</div>
         <button type="button" class="more-button" id="moreButton" aria-expanded="false" aria-controls="morePanel">菜单</button>
         <div class="more-panel" id="morePanel" role="group" aria-label="菜单操作">
-          <label class="toggle">
-            <input type="checkbox" id="shuffleOptions">
-            随机选项顺序
-          </label>
-          <details class="record-menu" id="recordMenu">
-            <summary>记录与云端同步</summary>
+          <section class="menu-section" data-menu-section="training">
+            <h2>训练设置</h2>
+            <div class="question-count-setting">
+              <label for="questionCountSelect">题目数量</label>
+              <select id="questionCountSelect">
+                <option value="10">10题</option>
+                <option value="20">20题</option>
+                <option value="30">30题</option>
+                <option value="40">40题</option>
+                <option value="50">50题</option>
+              </select>
+              <small id="questionCountHelp">每题按30秒计时，10题限时5分钟</small>
+            </div>
+            <label class="strategy-control" for="questionStrategy">
+              出题策略
+              <select id="questionStrategy">
+                <option value="random">随机</option>
+                <option value="wrong-first" selected>出错优先</option>
+                <option value="wrong-only">只出错题</option>
+                <option value="new-first">新题优先</option>
+              </select>
+            </label>
+            <label class="toggle"><input type="checkbox" id="shuffleOptions">随机选项顺序</label>
+          </section>
+          <details class="menu-section record-menu" id="recordMenu" data-menu-section="records">
+            <summary>记录管理</summary>
             <div class="record-menu-items">
               <button type="button" id="recordFileBtn">导入记录</button>
               <button type="button" id="exportRecordBtn">导出记录</button>
-              <button type="button" id="setSyncTokenBtn">设置同步口令</button>
-              <button type="button" id="clearSyncTokenBtn">清除同步口令</button>
             </div>
           </details>
+          <section class="menu-section" data-menu-section="tools">
+            <h2>显示与工具</h2>
+            <div class="theme-choices">
+              <button type="button" class="theme-choice" data-theme-choice="default" aria-pressed="true"><span>航空蓝</span><small>稳定专注</small></button>
+              <button type="button" class="theme-choice" data-theme-choice="rgb" aria-pressed="false"><span>RGB灯效</span><small>动态边缘灯带</small></button>
+            </div>
+            <button type="button" class="hidden-mode-action" id="reviewModeBtn"><span>检查全部题目</span><small>按题库顺序查看全部293题、答案与解析</small></button>
+          </section>
+          <section class="menu-section" data-menu-section="sync">
+            <h2>同步设置</h2>
+            <button type="button" id="setSyncTokenBtn">设置同步口令</button>
+            <button type="button" id="clearSyncTokenBtn">清除同步口令</button>
+          </section>
           <span class="record-status" id="recordStatus">记录保存在浏览器</span>
-          <label class="strategy-control" for="questionStrategy">
-            出题策略
-            <select id="questionStrategy">
-              <option value="random">随机</option>
-              <option value="wrong-first" selected>出错优先</option>
-              <option value="wrong-only">只出错题</option>
-              <option value="new-first">新题优先</option>
-            </select>
-          </label>
         </div>
       </div>
     </div>
@@ -2180,7 +2128,7 @@
   <div class="sync-token-backdrop" id="syncTokenBackdrop" hidden>
     <section class="sync-token-dialog" role="dialog" aria-modal="true" aria-labelledby="syncTokenTitle" aria-describedby="syncTokenDescription">
       <h2 id="syncTokenTitle">设置云端同步口令</h2>
-      <p id="syncTokenDescription">口令只保存在当前浏览器，用于专业版交卷后申请临时 OSS 上传地址。</p>
+      <p id="syncTokenDescription">口令只保存在当前浏览器，用于交卷后申请临时同步地址。</p>
       <label class="sync-token-field" for="syncTokenInput">
         同步口令
         <input type="password" id="syncTokenInput" autocomplete="current-password" spellcheck="false">
@@ -2191,43 +2139,6 @@
         <button type="button" id="saveSyncTokenBtn">保存口令</button>
       </div>
       <small class="sync-token-warning">当前站点使用 HTTP，口令可能被同一网络中的监听者获得。</small>
-    </section>
-  </div>
-
-  <div class="theme-menu-backdrop" id="themeMenuBackdrop" hidden>
-    <section class="theme-menu" role="dialog" aria-modal="true" aria-labelledby="themeMenuTitle" aria-describedby="themeMenuDescription">
-      <h2 id="themeMenuTitle">隐藏模式</h2>
-      <p id="themeMenuDescription">选择灯光主题，或进入仅用于人工核对答案的题库检查模式。</p>
-      <h3 class="theme-section-title">灯光主题</h3>
-      <div class="theme-choices">
-        <button type="button" class="theme-choice" data-theme-choice="default" aria-pressed="true">
-          <span>航空蓝</span>
-          <small>稳定专注</small>
-        </button>
-        <button type="button" class="theme-choice" data-theme-choice="rgb" aria-pressed="false">
-          <span>RGB灯效</span>
-          <small>动态边缘灯带</small>
-        </button>
-      </div>
-      <div class="hidden-mode-actions" aria-label="隐藏工具">
-        <h3 class="theme-section-title">训练工具</h3>
-        <div class="question-count-setting">
-          <label for="questionCountSelect">题目数量</label>
-          <select id="questionCountSelect">
-            <option value="10">10题</option>
-            <option value="20">20题</option>
-            <option value="30">30题</option>
-            <option value="40">40题</option>
-            <option value="50">50题</option>
-          </select>
-          <small id="questionCountHelp">每题按30秒计时，10题限时5分钟</small>
-        </div>
-        <button type="button" class="hidden-mode-action" id="reviewModeBtn">
-          <span>检查全部题目</span>
-          <small>按题库顺序查看全部293题、答案与解析</small>
-        </button>
-      </div>
-      <button type="button" class="theme-menu-close" id="themeMenuClose">关闭</button>
     </section>
   </div>
 
@@ -2335,11 +2246,10 @@
 
     /*
       index-pro.html 由 Nginx 直接映射到对外访问路径。
-      例如访问 /index-pro.html 时会固定保留相关题和隐藏模式，不执行页面跳转。
+      例如访问 /index-pro.html 时会固定保留相关题和扩展工具，不执行页面跳转。
     */
     const PAGE_EDITION = "advanced";
     const ENABLE_RELATED_QUESTIONS = PAGE_EDITION === "advanced";
-    const ENABLE_HIDDEN_MODE = PAGE_EDITION === "advanced";
 
     // 题量统一为10～50题、每次增加10题；例如30题 × 30秒 = 900秒，即15分钟。
     const QUESTION_COUNT_OPTIONS = [10, 20, 30, 40, 50];
@@ -2364,8 +2274,6 @@
     // 首次使用没有历史设置时默认“出错优先”；例如用户随后改选“随机”，下次仍以保存值为准。
     const DEFAULT_QUESTION_STRATEGY = "wrong-first";
     const THEME_KEY = "aviationQuizTheme";
-    const SECRET_THEME_SEQUENCE = ["aviation", "random", "quiz", "timer", "timer"];
-    const SECRET_THEME_TIMEOUT_MS = 5000;
     const STRATEGY_LABELS = {
       random: "随机",
       "wrong-first": "出错优先",
@@ -2400,8 +2308,6 @@
     const timer = document.getElementById("timer");
     const quizProgress = document.getElementById("quizProgress");
     const themeTitle = document.getElementById("themeTitle");
-    const themeMenuBackdrop = document.getElementById("themeMenuBackdrop");
-    const themeMenuClose = document.getElementById("themeMenuClose");
     const themeChoices = Array.from(document.querySelectorAll("[data-theme-choice]"));
     const pageProgressBar = document.getElementById("pageProgressBar");
     const archiveLoader = document.getElementById("archiveLoader");
@@ -2412,7 +2318,6 @@
     const shuffleOptions = document.getElementById("shuffleOptions");
     const questionStrategy = document.getElementById("questionStrategy");
     const recordMenu = document.getElementById("recordMenu");
-    const recordMenuSummary = recordMenu.querySelector("summary");
     const recordFileBtn = document.getElementById("recordFileBtn");
     const exportRecordBtn = document.getElementById("exportRecordBtn");
     const setSyncTokenBtn = document.getElementById("setSyncTokenBtn");
@@ -2442,13 +2347,9 @@
     let questionCount = readSavedQuestionCount();
     let scrollProgressFrame = null;
     let archiveAnimationTimer = null;
-    let themeMenuCloseTimer = null;
     let syncTokenReturnFocus = null;
     let syncAfterTokenSave = false;
     let syncStripCollapseTimer = null;
-    let secretThemeStep = 0;
-    let secretThemeStartedAt = 0;
-    let secretThemeResetTimer = null;
 
     /*
       页面可生成 10～50 道题，仍用桌面 7px、手机 6px 的顶部航迹线反馈阅读进度。
@@ -2491,67 +2392,6 @@
         // 隐私模式等场景无法写入时，主题仍在当前页面即时生效。
       }
       syncThemeChoices();
-    }
-
-    function openThemeMenu() {
-      if (!ENABLE_HIDDEN_MODE) return;
-      clearTimeout(themeMenuCloseTimer);
-      themeMenuBackdrop.classList.remove("closing");
-      syncThemeChoices();
-      themeMenuBackdrop.hidden = false;
-      requestAnimationFrame(() => themeMenuBackdrop.classList.add("active"));
-      const selectedChoice = themeChoices.find((button) => button.getAttribute("aria-pressed") === "true");
-      (selectedChoice || themeChoices[0]).focus();
-    }
-
-    function closeThemeMenu({ restoreFocus = true } = {}) {
-      if (themeMenuBackdrop.hidden || themeMenuBackdrop.classList.contains("closing")) return;
-      themeMenuBackdrop.classList.remove("active");
-      themeMenuBackdrop.classList.add("closing");
-      /*
-        关闭阶段先让180ms反向动画结束再设置 hidden；例如从隐藏面板进入293题检查时，
-        遮罩立即停止命中，搜索框可直接点击，同时视觉上不会突然消失。
-      */
-      const closeDelay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 190;
-      themeMenuCloseTimer = setTimeout(() => {
-        themeMenuBackdrop.classList.remove("closing");
-        themeMenuBackdrop.hidden = true;
-        if (restoreFocus) themeTitle.focus({ preventScroll: true });
-      }, closeDelay);
-    }
-
-    function resetSecretThemeSequence() {
-      clearTimeout(secretThemeResetTimer);
-      secretThemeResetTimer = null;
-      secretThemeStep = 0;
-      secretThemeStartedAt = 0;
-    }
-
-    /*
-      隐藏入口必须在 5 秒内依次点击“航空 → 随机 → 答题 → 倒计时 → 倒计时”。
-      例如前三步完成后 secretThemeStep=3，连续点击两次正在显示的倒计时框才会打开菜单；
-      若中途点错或时间超过 5000ms，序列会立刻清零且不显示任何反馈。
-    */
-    function handleSecretThemeClick(stepName) {
-      if (!ENABLE_HIDDEN_MODE) return;
-      const now = Date.now();
-      if (secretThemeStep > 0 && now - secretThemeStartedAt > SECRET_THEME_TIMEOUT_MS) {
-        resetSecretThemeSequence();
-      }
-      const expectedStep = SECRET_THEME_SEQUENCE[secretThemeStep];
-      if (stepName !== expectedStep) {
-        resetSecretThemeSequence();
-        return;
-      }
-      if (secretThemeStep === 0) {
-        secretThemeStartedAt = now;
-        secretThemeResetTimer = setTimeout(resetSecretThemeSequence, SECRET_THEME_TIMEOUT_MS);
-      }
-      secretThemeStep += 1;
-      if (secretThemeStep === SECRET_THEME_SEQUENCE.length) {
-        resetSecretThemeSequence();
-        openThemeMenu();
-      }
     }
 
     /*
@@ -2909,11 +2749,11 @@
       }
     }
 
-    function openSyncTokenDialog({ returnFocus = document.activeElement } = {}) {
+    function openSyncTokenDialog() {
       recordMenu.open = false;
-      const candidate = returnFocus instanceof HTMLElement ? returnFocus : recordMenuSummary;
-      // 二级菜单关闭后其中按钮会隐藏，因此把焦点恢复到仍可见的 summary。
-      syncTokenReturnFocus = recordMenu.contains(candidate) ? recordMenuSummary : candidate;
+      closeMoreMenu();
+      // 例如从“菜单 → 同步设置”进入弹层后，关闭弹层时把焦点还给始终可见的菜单按钮。
+      syncTokenReturnFocus = moreButton;
       syncTokenInput.value = getSyncToken();
       syncTokenError.textContent = "";
       syncTokenBackdrop.hidden = false;
@@ -3592,11 +3432,7 @@
     }
 
     function syncReviewModeButton(isReviewMode) {
-      /*
-        隐藏面板也可通过 Alt/Option + Shift + R 打开，因此检查状态下保留“返回答题模式”能力。
-        两种状态都重建标题和说明；例如退出293题检查后，按钮仍显示“查看全部293题、答案与解析”，
-        不会因旧版 textContent 赋值而丢失 small 说明节点。
-      */
+      // 两种状态都重建标题和说明，避免退出检查后丢失 small 说明节点。
       reviewModeBtn.innerHTML = isReviewMode
         ? "<span>返回答题模式</span><small>退出检查并直接进入新一组题目</small>"
         : "<span>检查全部题目</span><small>按题库顺序查看全部293题、答案与解析</small>";
@@ -3768,9 +3604,8 @@
 
     function renderReviewMode() {
       if (!confirmStartedAction("进入题库检查模式并清空当前作答")) return;
-      // 检查入口位于全屏隐藏面板内；确认进入后必须先移除遮罩。
-      // 例如打开293题检查页后，搜索框和“待修”按钮需要立即接收点击，不能被透明浮层拦截。
-      closeThemeMenu({ restoreFocus: false });
+      // 例如从菜单进入293题检查后先关闭面板，搜索框和“待修”按钮即可直接接收点击。
+      closeMoreMenu();
       reviewMode = true;
       document.body.dataset.quizState = "review";
       stopTimer();
@@ -4138,25 +3973,10 @@
       const isOpen = headerActions.classList.toggle("more-open");
       moreButton.setAttribute("aria-expanded", String(isOpen));
     });
-    themeTitle.addEventListener("click", (event) => {
-      const step = event.target.closest("[data-secret-step]");
-      if (!step) {
-        resetSecretThemeSequence();
-        return;
-      }
-      handleSecretThemeClick(step.dataset.secretStep);
-    });
-    timer.addEventListener("click", () => {
-      handleSecretThemeClick("timer");
-    });
     themeChoices.forEach((button) => {
       button.addEventListener("click", () => {
         applyTheme(button.dataset.themeChoice);
       });
-    });
-    themeMenuClose.addEventListener("click", closeThemeMenu);
-    themeMenuBackdrop.addEventListener("click", (event) => {
-      if (event.target === themeMenuBackdrop) closeThemeMenu();
     });
     relatedDialogClose.addEventListener("click", closeRelatedDialog);
     relatedDialogBackdrop.addEventListener("click", (event) => {
@@ -4164,31 +3984,17 @@
     });
     document.addEventListener("click", (event) => {
       if (!headerActions.contains(event.target)) closeMoreMenu();
-      if (secretThemeStep > 0 && !event.target.closest(".secret-title-part, #timer")) {
-        resetSecretThemeSequence();
-      }
     });
     document.addEventListener("keydown", (event) => {
-      if (ENABLE_HIDDEN_MODE && event.altKey && event.shiftKey && event.key.toLowerCase() === "r") {
-        event.preventDefault();
-        resetSecretThemeSequence();
-        openThemeMenu();
-        return;
-      }
       if (event.key === "Escape") {
         if (!relatedDialogBackdrop.hidden) {
           closeRelatedDialog();
-          return;
-        }
-        if (!themeMenuBackdrop.hidden) {
-          closeThemeMenu();
           return;
         }
         closeMoreMenu();
         moreButton.focus();
       }
     });
-    window.addEventListener("blur", resetSecretThemeSequence);
     shuffleOptions.addEventListener("change", () => {
       if (!confirmStartedAction("重新生成题目并切换选项顺序")) {
         shuffleOptions.checked = localStorage.getItem(SHUFFLE_OPTIONS_KEY) === "1";
@@ -4217,7 +4023,7 @@
       // 设置跨刷新保存：例如选择30题后，下次打开任一旧链接都会恢复30题和15分钟。
       questionCount = nextCount;
       localStorage.setItem(QUESTION_COUNT_KEY, String(questionCount));
-      closeThemeMenu({ restoreFocus: false });
+      closeMoreMenu();
       renderQuiz();
     });
     submitBtn.addEventListener("click", () => {

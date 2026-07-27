@@ -13,6 +13,16 @@ function extractInlineScripts(html) {
   return Array.from(html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g), (match) => match[1]);
 }
 
+function extractVisibleText(html) {
+  return html
+    .replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/g, "")
+    .replace(/<style(?:\s[^>]*)?>[\s\S]*?<\/style>/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function extractFunction(source, name) {
   const functionStart = source.indexOf(`function ${name}(`);
   assert.notEqual(functionStart, -1, `缺少函数 ${name}`);
@@ -86,6 +96,48 @@ const baseScripts = extractInlineScripts(base);
 baseScripts.forEach((script, index) => {
   new vm.Script(script, { filename: `index-base-inline-${index + 1}.js` });
 });
+
+const commonMenuMarkers = [
+  'class="more-button"',
+  'class="more-panel"',
+  'data-menu-section="training"',
+  'data-menu-section="records"',
+  'id="questionStrategy"',
+  'id="shuffleOptions"',
+  'id="recordFileBtn"',
+  'id="exportRecordBtn"',
+];
+commonMenuMarkers.forEach((marker) => {
+  assert.ok(pro.includes(marker), `专业版菜单缺少公共结构：${marker}`);
+  assert.ok(base.includes(marker), `基础版菜单缺少公共结构：${marker}`);
+});
+assert.ok(pro.includes('id="questionCountSelect"'), "支持扩展功能的页面菜单应保留题目数量设置");
+assert.ok(!base.includes('id="questionCountSelect"'), "基础页面菜单不得显示题目数量设置");
+assert.ok(
+  base.includes("const questionCount = DEFAULT_QUESTION_COUNT;"),
+  "基础页面必须固定使用默认10题，不得读取另一页面保存的题量",
+);
+[
+  ["专业版", pro],
+  ["基础版", base],
+].forEach(([label, html]) => {
+  assert.match(html, /\.more-button\s*\{[\s\S]*?display:\s*inline-flex/, `${label}菜单按钮必须始终显示`);
+  assert.ok(html.includes(".actions.more-open .more-panel"), `${label}缺少统一菜单展开样式`);
+  assert.ok(
+    html.includes('>航空知识随机<span id="questionCountTitle">10</span>题限时答题</h1>'),
+    `${label}标题结构与公共版本不一致`,
+  );
+});
+assert.ok(pro.includes('data-menu-section="tools"'), "专业版菜单缺少显示与工具分组");
+const syncSectionMarker = '<section class="menu-section" data-menu-section="sync">';
+assert.ok(pro.includes(syncSectionMarker), "专业版菜单缺少同步设置分组");
+assert.ok(!base.includes(syncSectionMarker), "基础版不得显示同步设置分组");
+assert.ok(!pro.includes('class="theme-menu-backdrop"'), "专业版不应保留重复的隐藏模式弹层");
+assert.ok(!base.includes('class="theme-menu-backdrop"'), "基础版不应保留重复的隐藏模式弹层");
+assert.ok(!pro.includes("SECRET_THEME_SEQUENCE"), "专业版不应保留秘密点击序列");
+assert.ok(!base.includes("SECRET_THEME_SEQUENCE"), "基础版不应保留秘密点击序列");
+assert.ok(!/基础版|专业版|高级版/.test(extractVisibleText(pro)), "专业版可见文案不得暴露版本名称");
+assert.ok(!/基础版|专业版|高级版/.test(extractVisibleText(base)), "基础版可见文案不得暴露版本名称");
 
 [
   'const PAGE_EDITION = "advanced"',
