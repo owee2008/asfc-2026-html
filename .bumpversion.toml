@@ -1,0 +1,17 @@
+[tool.bumpversion]
+current_version = "1.0.1"
+commit = false
+tag = false
+
+# 专业版同时保留机器可读元数据和用户可见版本号。
+# 例如执行 `bump-my-version bump patch` 时，两个锚点会从 1.0.0 一起更新为 1.0.1，
+# 基础版 index.html 和题库中的数据版本字段不会被误改。
+[[tool.bumpversion.files]]
+filename = "artifacts/index-pro.html"
+search = '<meta name="aviation-quiz-version" content="{current_version}">'
+replace = '<meta name="aviation-quiz-version" content="{new_version}">'
+
+[[tool.bumpversion.files]]
+filename = "artifacts/index-pro.html"
+search = '<span class="app-version" aria-label="应用版本 {current_version}">v{current_version}</span>'
+replace = '<span class="app-version" aria-label="应用版本 {new_version}">v{new_version}</span>'

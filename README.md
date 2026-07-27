@@ -68,6 +68,19 @@ node html/scripts/generate_html_with_image_urls.mjs --skip-remote-check
 当前配置已通过本地完整性校验：页面共包含 293 题，图床清单覆盖 7 道带图题。
 如果以后新增带图题但未补 URL，生成命令会在覆盖成果物前明确失败。
 
+## 专业版版本号
+
+专业版使用 `.bumpversion.toml` 维护独立的语义版本号，页面源码中的
+`aviation-quiz-version` 元数据与菜单内的可见版本号会同步更新。例如发布一个
+兼容性修复时执行：
+
+```bash
+bump-my-version bump patch
+```
+
+可先使用 `bump-my-version bump patch --dry-run -vv` 检查替换结果。版本命令只修改
+`artifacts/index-pro.html` 和配置中的当前版本，不修改基础版。
+
 ## 专业版 OSS 同步
 
 只有 `artifacts/index-pro.html` 支持交卷后同步完整答题记录。页面先写入

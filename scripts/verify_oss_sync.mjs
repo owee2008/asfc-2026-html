@@ -145,6 +145,13 @@ assert.ok(!pro.includes("SECRET_THEME_SEQUENCE"), "专业版不应保留秘密�
 assert.ok(!base.includes("SECRET_THEME_SEQUENCE"), "基础版不应保留秘密点击序列");
 assert.ok(!/基础版|专业版|高级版/.test(extractVisibleText(pro)), "专业版可见文案不得暴露版本名称");
 assert.ok(!/基础版|专业版|高级版/.test(extractVisibleText(base)), "基础版可见文案不得暴露版本名称");
+const proVersion = pro.match(/<meta name="aviation-quiz-version" content="(\d+\.\d+\.\d+)">/)?.[1];
+assert.ok(proVersion, "专业版必须提供机器可读的语义版本号");
+assert.ok(
+  pro.includes(`<span class="app-version" aria-label="应用版本 ${proVersion}">v${proVersion}</span>`),
+  "专业版菜单展示的版本号必须与元数据一致",
+);
+assert.ok(!base.includes('name="aviation-quiz-version"'), "基础版不得引入专业版版本号");
 
 [
   'const PAGE_EDITION = "advanced"',
