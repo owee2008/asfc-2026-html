@@ -1529,6 +1529,20 @@
       transition: color 0.2s ease, background-color 0.2s ease;
     }
 
+    .wrong-confirm-btn {
+      margin-left: auto;
+      border-color: var(--wrong-line);
+      background: #fff;
+      color: var(--wrong-strong);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .wrong-confirm-btn:disabled {
+      opacity: 0.72;
+      cursor: default;
+    }
+
     .wrong-level-0 { color: #6f7782; background: #edf1f5; }
     .wrong-level-1 { color: #936100; background: #fff4c4; }
     .wrong-level-2 { color: #9f5400; background: #ffe8b0; }
@@ -3951,6 +3965,7 @@
     }
 
     function renderQuiz({ transition } = {}) {
+      if (submitted && !guardUnconfirmedWrongQuestions()) return false;
       /*
         三种来源使用不同反馈：首次进入立即编队，主动改题量才播放档案检索，
         首次打开只做题卡编队；其余生成新题入口统一使用约900ms档案检索。
@@ -4072,13 +4087,35 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (returningFromReview) themeTitle.focus({ preventScroll: true });
       schedulePageProgressUpdate();
+      return true;
     }
 
     function hasAnySelection() {
       return Boolean(form.querySelector("input:checked"));
     }
 
+    function readShuffleOptionsEnabled() {
+      // 专业版首次访问默认乱序；例如没有 aviationQuizShuffleOptions 时返回 true，
+      // 用户主动关闭后保存为 "0"，刷新页面仍尊重该选择，不会强制重新开启。
+      const saved = localStorage.getItem(SHUFFLE_OPTIONS_KEY);
+      return saved === null || saved === "1";
+    }
+
+    function hasUnconfirmedWrongQuestions() {
+      return Boolean(form.querySelector(".question.wrong:not(.wrong-confirmed)"));
+    }
+
+    function guardUnconfirmedWrongQuestions() {
+      const pendingCard = form.querySelector(".question.wrong:not(.wrong-confirmed)");
+      if (!pendingCard) return true;
+      alert("请逐题点击“确认错题”，全部确认后才能刷新新题。");
+      pendingCard.scrollIntoView({ behavior: "smooth", block: "center" });
+      pendingCard.querySelector(".wrong-confirm-btn")?.focus({ preventScroll: true });
+      return false;
+    }
+
     function confirmStartedAction(action) {
+      if (!guardUnconfirmedWrongQuestions()) return false;
       if (submitted || !hasAnySelection()) return true;
       return confirm(`当前已经开始作答，确认${action}吗？`);
     }
@@ -4124,6 +4161,17 @@
           card.querySelector(".wrong-count").textContent = `历史错 ${newCount} 次`;
           applyWrongCountStyle(card.querySelector(".wrong-count"), newCount);
           examRecord.wrongQuestions.push(buildWrongQuestionRecord(question, index, selected, newCount));
+          const confirmButton = document.createElement("button");
+          confirmButton.type = "button";
+          confirmButton.className = "wrong-confirm-btn";
+          confirmButton.textContent = "确认错题";
+          confirmButton.addEventListener("click", () => {
+            card.classList.add("wrong-confirmed");
+            confirmButton.disabled = true;
+            confirmButton.textContent = "已确认";
+            if (!hasUnconfirmedWrongQuestions()) document.getElementById("restartQuizBtn").disabled = false;
+          });
+          card.querySelector(".type").appendChild(confirmButton);
         }
 
         examRecord.questions.push({
@@ -4165,6 +4213,7 @@
       const timeStatus = timeExpired ? `<span class="bad">时间到，已自动交卷</span>` : "";
       score.innerHTML = `${timeStatus}<span class="good">正确：${correct}</span><span class="bad">错误：${wrong}</span><span>得分：${examRecord.scorePercent}%</span><span>用时：${Math.floor(examRecord.durationSeconds / 60)}分${examRecord.durationSeconds % 60}秒</span><button type="button" id="wrongFilterBtn">只看错题</button><button type="button" class="restart-quiz" id="restartQuizBtn">再答一组</button>`;
       score.classList.add("show");
+      document.getElementById("restartQuizBtn").disabled = wrong > 0;
       document.getElementById("wrongFilterBtn").addEventListener("click", () => {
         onlyWrong = !onlyWrong;
         applyWrongFilter();
@@ -4184,7 +4233,7 @@
       score.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    shuffleOptions.checked = localStorage.getItem(SHUFFLE_OPTIONS_KEY) === "1";
+    shuffleOptions.checked = readShuffleOptionsEnabled();
     questionStrategy.value = readSavedQuestionStrategy();
     syncQuestionCountConfig();
     if (getSyncToken()) setRecordStatus("本地保存；交卷后同步云端");
@@ -4227,7 +4276,7 @@
     });
     shuffleOptions.addEventListener("change", () => {
       if (!confirmStartedAction("重新生成题目并切换选项顺序")) {
-        shuffleOptions.checked = localStorage.getItem(SHUFFLE_OPTIONS_KEY) === "1";
+        shuffleOptions.checked = readShuffleOptionsEnabled();
         return;
       }
       renderQuiz();
@@ -4289,7 +4338,8 @@
       }
     });
     window.addEventListener("beforeunload", (event) => {
-      if (!submitted && hasAnySelection()) {
+      // 数据示例：交卷后错3题、只确认2题时仍触发浏览器原生离开提示；3题全部确认后不再拦截。
+      if (hasUnconfirmedWrongQuestions() || (!submitted && hasAnySelection())) {
         event.preventDefault();
         event.returnValue = "";
       }

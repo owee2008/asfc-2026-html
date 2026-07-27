@@ -285,6 +285,28 @@ assert.deepEqual(
 );
 assert.ok(pro.includes('"暂无错题，请切换其他出题策略。"'), "无错题时应显示明确空状态");
 assert.ok(pro.includes("submitBtn.disabled = currentQuestions.length === 0"), "空试卷必须禁用交卷");
+assert.ok(pro.includes('confirmButton.textContent = "确认错题"'), "专业版错题卡缺少逐题确认按钮");
+assert.ok(pro.includes("submitted && !guardUnconfirmedWrongQuestions()"), "专业版未拦截未确认错题后的重新出题");
+assert.ok(pro.includes("hasUnconfirmedWrongQuestions() || (!submitted && hasAnySelection())"), "专业版浏览器刷新未覆盖未确认错题");
+assert.ok(!base.includes("wrong-confirm-btn"), "基础版不应包含专业版的错题确认功能");
+assert.ok(pro.includes("return saved === null || saved === \"1\""), "专业版首次访问必须默认启用选项乱序");
+assert.ok(pro.includes("shuffleOptions.checked = readShuffleOptionsEnabled()"), "专业版乱序默认值必须同时用于初始化和取消操作恢复");
+
+const shuffleDefaultContext = { result: null };
+vm.createContext(shuffleDefaultContext);
+vm.runInContext(
+  `
+  const SHUFFLE_OPTIONS_KEY = "aviationQuizShuffleOptions";
+  ${extractFunction(mainScript, "readShuffleOptionsEnabled")}
+  const values = [null, "0", "1"];
+  result = values.map((value) => {
+    globalThis.localStorage = { getItem: () => value };
+    return readShuffleOptionsEnabled();
+  });
+  `,
+  shuffleDefaultContext,
+);
+assert.deepEqual(Array.from(shuffleDefaultContext.result), [true, false, true], "专业版乱序默认值或用户保存值恢复错误");
 
 const actualTimeContext = { result: null };
 vm.createContext(actualTimeContext);
