@@ -668,7 +668,8 @@
       top: calc(100% + 8px);
       right: 0;
       z-index: 30;
-      width: min(390px, calc(100vw - 32px));
+      /* PC 端按高保真稿收窄为 340px；例如 1440px 视口保持 340px，760px 以下仍由移动端规则接管。 */
+      width: min(340px, calc(100vw - 32px));
       max-height: min(76vh, 680px);
       overflow-y: auto;
       padding: 14px;
