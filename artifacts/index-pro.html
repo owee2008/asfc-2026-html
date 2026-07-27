@@ -823,6 +823,176 @@
       font-weight: 700;
     }
 
+    /* Figma 紧凑菜单：PC 为 340px，移动端为 325px，所有操作行统一为 44px。 */
+    .more-panel {
+      max-height: min(76vh, 486px);
+      padding: 10px;
+      gap: 6px;
+      border-radius: 14px;
+    }
+
+    .menu-panel-header {
+      min-height: 40px;
+      padding: 0 8px 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 9px;
+      background: #f4f9ff;
+      color: var(--navy);
+      font-size: 14px;
+    }
+    .more-panel[data-menu-variant="feature"] .menu-panel-header { min-height: 42px; }
+
+    .menu-close-button {
+      width: 28px;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #e7f1fb;
+      color: var(--muted);
+      font-size: 21px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .menu-section {
+      padding: 0;
+      gap: 6px;
+      border: 0;
+      background: transparent;
+    }
+
+    .menu-section h2 {
+      padding: 0 4px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 14px;
+      letter-spacing: 0.07em;
+    }
+
+    .more-panel .question-count-setting,
+    .more-panel .strategy-control,
+    .more-panel .toggle,
+    .record-menu summary {
+      min-height: 44px;
+      margin: 0;
+      padding: 0 14px;
+      border-radius: 9px;
+      background: #f8fbfe;
+      font-weight: 600;
+    }
+
+    .more-panel .question-count-setting { gap: 6px; }
+    .more-panel .question-count-setting small { display: none; }
+    .more-panel .question-count-setting select {
+      min-width: 58px;
+      min-height: 28px;
+      padding: 0 6px;
+      border: 0;
+      border-radius: 7px;
+      background: #eaf4ff;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .record-menu summary { justify-content: space-between; }
+    .record-menu { gap: 0; }
+    .record-menu-items { padding-top: 6px; }
+    .record-menu summary small {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .record-menu summary small::after { content: "  ›"; }
+
+    .more-panel .toggle input {
+      width: 34px;
+      height: 22px;
+      margin: 0;
+      appearance: none;
+      border-radius: 11px;
+      cursor: pointer;
+    }
+    .more-panel .toggle input:checked {
+      background: radial-gradient(circle at 23px 11px, #fff 0 8px, transparent 8.5px), var(--accent);
+    }
+    .more-panel .toggle input:not(:checked) {
+      background: radial-gradient(circle at 11px 11px, #fff 0 8px, transparent 8.5px), #c9d6e3;
+    }
+
+    .more-panel .theme-choices {
+      min-height: 44px;
+      padding: 7px 12px;
+      grid-template-columns: 1fr 78px 80px;
+      align-items: center;
+      gap: 6px;
+      border-radius: 9px;
+      background: #f4f9ff;
+    }
+    .menu-row-label { font-size: 14px; font-weight: 600; }
+    .more-panel .theme-choice {
+      min-height: 28px;
+      height: 28px;
+      padding: 0 8px;
+      display: flex;
+      border-radius: 7px;
+      font-size: 11px;
+    }
+    .more-panel .theme-choice small { display: none; }
+    .more-panel .theme-choice[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+      box-shadow: none;
+    }
+
+    .more-panel .hidden-mode-action {
+      min-height: 44px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .more-panel .hidden-mode-action small { display: none; }
+
+    .sync-menu-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .sync-menu-actions button { min-height: 44px; padding: 0 8px; font-size: 12px; }
+    .sync-menu-actions #clearSyncTokenBtn {
+      border-color: #e8a13a;
+      background: #fff7e8;
+      color: #b56400;
+    }
+
+    .more-panel[data-menu-variant="feature"] .record-status {
+      min-height: 14px;
+      padding: 0 4px;
+      font-size: 10px;
+      line-height: 14px;
+    }
+    .more-panel[data-menu-variant="feature"] {
+      height: min(76vh, 486px);
+      padding-bottom: 0;
+    }
+    .record-status::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin-right: 8px;
+      display: inline-block;
+      border-radius: 50%;
+      background: #16845a;
+    }
+
     .sync-token-backdrop {
       position: fixed;
       inset: 0;
@@ -1916,8 +2086,8 @@
         top: calc(100% + 8px);
         right: 0;
         z-index: 30;
-        width: min(360px, calc(100vw - 28px));
-        padding: 12px;
+        width: min(325px, calc(100vw - 24px));
+        padding: 10px 10px 0;
         align-items: stretch;
         flex-direction: column;
         border: 1px solid var(--line);
@@ -1949,7 +2119,7 @@
       .actions.quiz-active .more-panel {
         right: 0;
         left: auto;
-        width: min(380px, calc(100vw - 28px));
+        width: min(325px, calc(100vw - 24px));
         align-items: stretch;
         flex-direction: column;
       }
@@ -2074,7 +2244,11 @@
         <div class="timer" id="timer" role="timer" aria-live="polite" hidden>05:00</div>
         <div class="quiz-progress" id="quizProgress" aria-label="答题进度" aria-live="polite" hidden>0/10</div>
         <button type="button" class="more-button" id="moreButton" aria-expanded="false" aria-controls="morePanel">菜单</button>
-        <div class="more-panel" id="morePanel" role="group" aria-label="菜单操作">
+        <div class="more-panel" id="morePanel" role="group" aria-label="菜单操作" data-menu-variant="feature">
+          <div class="menu-panel-header">
+            <strong>菜单</strong>
+            <button type="button" class="menu-close-button" id="menuCloseButton" aria-label="关闭菜单">×</button>
+          </div>
           <section class="menu-section" data-menu-section="training">
             <h2>训练设置</h2>
             <div class="question-count-setting">
@@ -2101,7 +2275,7 @@
             <label class="toggle"><input type="checkbox" id="shuffleOptions">随机选项顺序</label>
           </section>
           <details class="menu-section record-menu" id="recordMenu" data-menu-section="records">
-            <summary>记录管理</summary>
+            <summary><span>记录管理</span><small>导入 / 导出</small></summary>
             <div class="record-menu-items">
               <button type="button" id="recordFileBtn">导入记录</button>
               <button type="button" id="exportRecordBtn">导出记录</button>
@@ -2110,6 +2284,7 @@
           <section class="menu-section" data-menu-section="tools">
             <h2>显示与工具</h2>
             <div class="theme-choices">
+              <span class="menu-row-label">主题</span>
               <button type="button" class="theme-choice" data-theme-choice="default" aria-pressed="true"><span>航空蓝</span><small>稳定专注</small></button>
               <button type="button" class="theme-choice" data-theme-choice="rgb" aria-pressed="false"><span>RGB灯效</span><small>动态边缘灯带</small></button>
             </div>
@@ -2117,8 +2292,10 @@
           </section>
           <section class="menu-section" data-menu-section="sync">
             <h2>同步设置</h2>
-            <button type="button" id="setSyncTokenBtn">设置同步口令</button>
-            <button type="button" id="clearSyncTokenBtn">清除同步口令</button>
+            <div class="sync-menu-actions">
+              <button type="button" id="setSyncTokenBtn">设置同步口令</button>
+              <button type="button" id="clearSyncTokenBtn">清除同步口令</button>
+            </div>
           </section>
           <span class="record-status" id="recordStatus">记录保存在浏览器</span>
         </div>
@@ -2317,6 +2494,7 @@
     const archiveStatus = document.getElementById("archiveStatus");
     const headerActions = document.getElementById("headerActions");
     const moreButton = document.getElementById("moreButton");
+    const menuCloseButton = document.getElementById("menuCloseButton");
     const submitBtn = document.getElementById("submitBtn");
     const shuffleOptions = document.getElementById("shuffleOptions");
     const questionStrategy = document.getElementById("questionStrategy");
@@ -4020,6 +4198,10 @@
     moreButton.addEventListener("click", () => {
       const isOpen = headerActions.classList.toggle("more-open");
       moreButton.setAttribute("aria-expanded", String(isOpen));
+    });
+    menuCloseButton.addEventListener("click", () => {
+      closeMoreMenu();
+      moreButton.focus();
     });
     themeChoices.forEach((button) => {
       button.addEventListener("click", () => {

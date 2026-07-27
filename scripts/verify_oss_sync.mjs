@@ -100,6 +100,8 @@ baseScripts.forEach((script, index) => {
 const commonMenuMarkers = [
   'class="more-button"',
   'class="more-panel"',
+  'class="menu-panel-header"',
+  'class="menu-close-button"',
   'data-menu-section="training"',
   'data-menu-section="records"',
   'id="questionStrategy"',
@@ -123,11 +125,16 @@ assert.ok(
 ].forEach(([label, html]) => {
   assert.match(html, /\.more-button\s*\{[\s\S]*?display:\s*inline-flex/, `${label}菜单按钮必须始终显示`);
   assert.ok(html.includes(".actions.more-open .more-panel"), `${label}缺少统一菜单展开样式`);
+  assert.ok(html.includes("width: min(340px, calc(100vw - 32px))"), `${label}桌面菜单宽度必须为340px`);
+  assert.ok(html.includes("width: min(325px, calc(100vw - 24px))"), `${label}移动菜单宽度必须为325px`);
+  assert.match(html, /\.more-panel \.strategy-control,[\s\S]*?min-height:\s*44px/, `${label}菜单操作行必须保持44px`);
   assert.ok(
     html.includes('>航空知识随机<span id="questionCountTitle">10</span>题限时答题</h1>'),
     `${label}标题结构与公共版本不一致`,
   );
 });
+assert.ok(base.includes('data-menu-variant="compact"'), "基础页面必须使用公共紧凑菜单");
+assert.ok(pro.includes('data-menu-variant="feature"'), "支持扩展功能的页面必须使用完整功能菜单");
 assert.ok(pro.includes('data-menu-section="tools"'), "专业版菜单缺少显示与工具分组");
 const syncSectionMarker = '<section class="menu-section" data-menu-section="sync">';
 assert.ok(pro.includes(syncSectionMarker), "专业版菜单缺少同步设置分组");

@@ -809,6 +809,117 @@
       font-weight: 700;
     }
 
+    /* Figma 紧凑菜单：PC 为 340px，面板内边距 10px、行高 44px、行间距 6px。 */
+    .more-panel {
+      max-height: min(76vh, 486px);
+      padding: 10px;
+      gap: 6px;
+      border-radius: 14px;
+    }
+
+    .menu-panel-header {
+      min-height: 40px;
+      padding: 0 8px 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 9px;
+      background: #f4f9ff;
+      color: var(--navy);
+      font-size: 14px;
+    }
+
+    .menu-close-button {
+      width: 28px;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #e7f1fb;
+      color: var(--muted);
+      font-size: 21px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .menu-section {
+      padding: 0;
+      gap: 6px;
+      border: 0;
+      background: transparent;
+    }
+
+    .menu-section h2 {
+      padding: 0 4px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 14px;
+      letter-spacing: 0.07em;
+    }
+
+    .more-panel .strategy-control,
+    .more-panel .toggle,
+    .record-menu summary {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 9px;
+      background: #f8fbfe;
+      font-weight: 600;
+    }
+
+    .record-menu summary { justify-content: space-between; }
+    .record-menu { gap: 0; }
+    .record-menu-items { padding-top: 6px; }
+    .record-menu summary small {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .record-menu summary small::after { content: "  ›"; }
+
+    .more-panel .toggle input {
+      width: 34px;
+      height: 22px;
+      margin: 0;
+      appearance: none;
+      border-radius: 11px;
+      background: #c9d6e3;
+      box-shadow: inset 0 0 0 1px rgba(10, 47, 85, 0.08);
+      cursor: pointer;
+    }
+
+    .more-panel .toggle input:checked {
+      background: radial-gradient(circle at 23px 11px, #fff 0 8px, transparent 8.5px), var(--accent);
+    }
+
+    .more-panel .toggle input:not(:checked) {
+      background: radial-gradient(circle at 11px 11px, #fff 0 8px, transparent 8.5px), #c9d6e3;
+    }
+
+    .more-panel[data-menu-variant="compact"] {
+      height: min(76vh, 224px);
+      max-height: min(76vh, 224px);
+      padding: 10px 10px 0;
+    }
+    .more-panel[data-menu-variant="compact"] [data-menu-section="training"] { display: contents; }
+    .more-panel[data-menu-variant="compact"] .menu-section h2 { display: none; }
+    .more-panel[data-menu-variant="compact"] .record-status {
+      min-height: 14px;
+      padding: 0 4px;
+      font-size: 10px;
+      line-height: 14px;
+    }
+    .record-status::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin-right: 8px;
+      display: inline-block;
+      border-radius: 50%;
+      background: #16845a;
+    }
+
     .timer {
       min-width: 154px;
       min-height: 42px;
@@ -1613,8 +1724,8 @@
         top: calc(100% + 8px);
         right: 0;
         z-index: 30;
-        width: min(360px, calc(100vw - 28px));
-        padding: 12px;
+        width: min(325px, calc(100vw - 24px));
+        padding: 10px 10px 0;
         align-items: stretch;
         flex-direction: column;
         border: 1px solid var(--line);
@@ -1646,7 +1757,7 @@
       .actions.quiz-active .more-panel {
         right: 0;
         left: auto;
-        width: min(380px, calc(100vw - 28px));
+        width: min(325px, calc(100vw - 24px));
         align-items: stretch;
         flex-direction: column;
       }
@@ -1758,7 +1869,11 @@
         <div class="timer" id="timer" role="timer" aria-live="polite" hidden>05:00</div>
         <div class="quiz-progress" id="quizProgress" aria-label="答题进度" aria-live="polite" hidden>0/10</div>
         <button type="button" class="more-button" id="moreButton" aria-expanded="false" aria-controls="morePanel">菜单</button>
-        <div class="more-panel" id="morePanel" role="group" aria-label="菜单操作">
+        <div class="more-panel" id="morePanel" role="group" aria-label="菜单操作" data-menu-variant="compact">
+          <div class="menu-panel-header">
+            <strong>菜单</strong>
+            <button type="button" class="menu-close-button" id="menuCloseButton" aria-label="关闭菜单">×</button>
+          </div>
           <section class="menu-section" data-menu-section="training">
             <h2>训练设置</h2>
             <label class="strategy-control" for="questionStrategy">
@@ -1772,13 +1887,13 @@
             <label class="toggle"><input type="checkbox" id="shuffleOptions">随机选项顺序</label>
           </section>
           <details class="menu-section record-menu" id="recordMenu" data-menu-section="records">
-            <summary>记录管理</summary>
+            <summary><span>记录管理</span><small>导入 / 导出</small></summary>
             <div class="record-menu-items">
               <button type="button" id="recordFileBtn">导入记录</button>
               <button type="button" id="exportRecordBtn">导出记录</button>
             </div>
           </details>
-          <span class="record-status" id="recordStatus">记录保存在浏览器</span>
+          <span class="record-status" id="recordStatus">记录仅保存在当前设备</span>
         </div>
       </div>
     </div>
@@ -1932,6 +2047,7 @@
     const archiveStatus = document.getElementById("archiveStatus");
     const headerActions = document.getElementById("headerActions");
     const moreButton = document.getElementById("moreButton");
+    const menuCloseButton = document.getElementById("menuCloseButton");
     const submitBtn = document.getElementById("submitBtn");
     const shuffleOptions = document.getElementById("shuffleOptions");
     const questionStrategy = document.getElementById("questionStrategy");
@@ -3237,6 +3353,10 @@
     moreButton.addEventListener("click", () => {
       const isOpen = headerActions.classList.toggle("more-open");
       moreButton.setAttribute("aria-expanded", String(isOpen));
+    });
+    menuCloseButton.addEventListener("click", () => {
+      closeMoreMenu();
+      moreButton.focus();
     });
     themeChoices.forEach((button) => {
       button.addEventListener("click", () => {
