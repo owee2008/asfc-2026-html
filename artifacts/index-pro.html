@@ -1380,27 +1380,6 @@
       background: var(--sync-color);
     }
 
-    .sync-strip[data-sync-collapsed="true"] {
-      grid-template-columns: 26px minmax(0, 1fr);
-      width: max-content;
-      max-width: 100%;
-      padding-block: 9px;
-    }
-
-    .sync-strip[data-sync-collapsed="true"] .sync-orbit {
-      width: 24px;
-      height: 24px;
-    }
-
-    .sync-strip[data-sync-collapsed="true"] .sync-orbit::before {
-      inset: 10px 4px auto;
-    }
-
-    .sync-strip[data-sync-collapsed="true"] .sync-orbit::after,
-    .sync-strip[data-sync-collapsed="true"] .sync-copy > span {
-      display: none;
-    }
-
     .sync-strip[data-sync-state="success"] {
       --sync-color: var(--right-line);
       --sync-soft: rgba(22, 132, 90, 0.09);
@@ -2556,7 +2535,7 @@
     let archiveAnimationTimer = null;
     let syncTokenReturnFocus = null;
     let syncAfterTokenSave = false;
-    let syncStripCollapseTimer = null;
+    let syncStripHideTimer = null;
 
     /*
       页面可生成 10～50 道题，仍用桌面 7px、手机 6px 的顶部航迹线反馈阅读进度。
@@ -2895,21 +2874,26 @@
     function setSyncUiState(state, { detail, stage = 0 } = {}) {
       const copy = SYNC_UI_STATES[state];
       if (!copy) return;
-      clearTimeout(syncStripCollapseTimer);
+      clearTimeout(syncStripHideTimer);
       syncStrip.hidden = false;
       syncStrip.dataset.syncState = state;
       syncStrip.dataset.syncStage = String(stage);
-      syncStrip.dataset.syncCollapsed = "false";
       syncStripTitle.textContent = copy[0];
       syncStripDetail.textContent = detail || copy[1];
       setRecordStatus(copy[0]);
 
       if (state === "success") {
         syncStrip.dataset.syncStage = "4";
-        syncStripCollapseTimer = setTimeout(() => {
-          if (syncStrip.dataset.syncState === "success") {
-            syncStrip.dataset.syncCollapsed = "true";
-            syncStripTitle.textContent = "云端已同步";
+      }
+
+      if (state !== "local-saved" && state !== "syncing") {
+        /*
+          同步终态只短暂展示，不永久占用交卷页空间。例如云端成功、离线或口令失效时，
+          状态条展示 3 秒后隐藏，详细结果仍保留在“菜单”底部的记录状态中。
+        */
+        syncStripHideTimer = setTimeout(() => {
+          if (syncStrip.dataset.syncState === state) {
+            syncStrip.hidden = true;
           }
         }, 3000);
       }
