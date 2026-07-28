@@ -159,12 +159,14 @@ assert.ok(!base.includes('name="aviation-quiz-version"'), "基础版不得引入
   'const SYNC_TICKET_PATH = "/api/aviation-quiz/sync-ticket"',
   'const SYNC_TOKEN_KEY = "aviationQuizOssSyncToken"',
   'const SYNC_PROMPT_DISMISSED_KEY = "aviationQuizOssSyncPromptDismissed"',
+  'const TEST_MODE_KEY = "aviationQuizTestMode"',
   "const SYNC_UI_STATES",
   'class="sync-strip"',
   "function setSyncUiState",
   "async function syncRecordsToCloud",
   "void syncRecordsToCloud(savedRecords)",
   'type="password" id="syncTokenInput"',
+  'type="checkbox" id="testModeToggle"',
 ].forEach((required) => assert.ok(pro.includes(required), `专业版缺少：${required}`));
 
 [
@@ -192,8 +194,42 @@ assert.ok(
   "取消自动口令弹层后必须记住用户选择",
 );
 assert.ok(!mainScript.includes("交卷时会重新提示"), "清除口令后不应承诺每次交卷重新提示");
+assert.match(
+  pro,
+  /\.sync-strip\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?right:\s*24px;[\s\S]*?bottom:\s*24px;/,
+  "同步状态必须使用右下角悬浮弹窗",
+);
+assert.ok(pro.includes("width: calc(100vw - 28px)"), "移动端同步弹窗必须保留14px安全边距");
+const setSyncUiStateStart = mainScript.indexOf("function setSyncUiState");
+const setSyncUiStateEnd = mainScript.indexOf("function getSyncToken", setSyncUiStateStart);
+const setSyncUiStateFunction = mainScript.slice(setSyncUiStateStart, setSyncUiStateEnd);
+assert.ok(
+  !setSyncUiStateFunction.includes('state !== "local-saved"')
+    && !setSyncUiStateFunction.includes('state !== "syncing"'),
+  "已同步和未同步等所有状态都必须自动消失",
+);
+assert.ok(
+  setSyncUiStateFunction.includes("}, 3000)"),
+  "同步弹窗必须在最后一次状态更新3秒后自动消失",
+);
 
 const syncFunction = extractFunction(mainScript, "syncRecordsToCloud");
+assert.ok(
+  syncFunction.indexOf("if (testModeToggle.checked)") >= 0
+    && syncFunction.indexOf("if (testModeToggle.checked)") < syncFunction.indexOf("requestSyncTicket(token)"),
+  "测试模式必须在申请同步凭证前终止云端流程",
+);
+const submitStart = mainScript.indexOf("async function submitQuiz");
+const submitTestBranch = mainScript.indexOf("if (testModeToggle.checked)", submitStart);
+const submitSaveBranch = mainScript.indexOf("const savedRecords = saveRecords(records)", submitStart);
+assert.ok(
+  submitTestBranch > submitStart && submitSaveBranch > submitTestBranch,
+  "测试模式必须与正式记录落盘分支互斥",
+);
+assert.ok(
+  mainScript.indexOf('setSyncUiState("test-mode")', submitTestBranch) < submitSaveBranch,
+  "测试交卷后必须明确提示成绩未保存且未上传",
+);
 const syncSequence = [
   'setSyncUiState("local-saved")',
   "requestSyncTicket(token)",

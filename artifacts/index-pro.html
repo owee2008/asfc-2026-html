@@ -1261,18 +1261,23 @@
     }
 
     /*
-      同步航迹独立于成绩卡渲染。例如交卷后云端请求持续数秒时，
-      成绩仍立即展示，状态条只说明本地已安全保存以及云端处理进度。
+      同步航迹使用右下角悬浮弹窗，不占用成绩卡空间。例如交卷后显示“正在同步”，
+      页面仍可立即复盘题目；手机宽度 349px 时弹窗两侧各保留 14px 安全边距。
     */
     .sync-strip {
       --sync-color: #1499b8;
       --sync-soft: rgba(33, 216, 242, 0.1);
       --sync-border: #9edce8;
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 80;
       display: grid;
       grid-template-columns: 42px minmax(0, 1fr);
       gap: 12px;
       align-items: center;
-      margin: -12px 0 20px;
+      width: min(420px, calc(100vw - 48px));
+      margin: 0;
       padding: 13px 16px;
       overflow: hidden;
       border: 1px solid var(--sync-border);
@@ -1405,7 +1410,8 @@
     .sync-strip[data-sync-state="retry"],
     .sync-strip[data-sync-state="offline"],
     .sync-strip[data-sync-state="need-token"],
-    .sync-strip[data-sync-state="token-invalid"] {
+    .sync-strip[data-sync-state="token-invalid"],
+    .sync-strip[data-sync-state="test-mode"] {
       --sync-color: var(--wrong-line);
       --sync-soft: rgba(221, 131, 17, 0.09);
       --sync-border: #efc88f;
@@ -2178,6 +2184,9 @@
       }
 
       .sync-strip {
+        right: 14px;
+        bottom: 14px;
+        width: calc(100vw - 28px);
         grid-template-columns: 34px minmax(0, 1fr);
         padding: 12px 13px;
       }
@@ -2301,6 +2310,7 @@
               <button type="button" id="setSyncTokenBtn">设置同步口令</button>
               <button type="button" id="clearSyncTokenBtn">清除同步口令</button>
             </div>
+            <label class="toggle"><input type="checkbox" id="testModeToggle">测试模式（成绩不保存、不上传）</label>
           </section>
           <span class="record-status" id="recordStatus">记录保存在浏览器</span>
         </div>
@@ -2448,6 +2458,7 @@
     const RECORDS_KEY = "aviationQuizRecords";
     const SYNC_TOKEN_KEY = "aviationQuizOssSyncToken";
     const SYNC_PROMPT_DISMISSED_KEY = "aviationQuizOssSyncPromptDismissed";
+    const TEST_MODE_KEY = "aviationQuizTestMode";
     const SYNC_OBJECT_KEY = "aviation-quiz/records.json";
     const SYNC_TICKET_PATH = "/api/aviation-quiz/sync-ticket";
     const SHUFFLE_OPTIONS_KEY = "aviationQuizShuffleOptions";
@@ -2472,7 +2483,8 @@
       retry: ["本地已保存，云端稍后重试", "网络或云端暂不可用，下次交卷自动补同步"],
       offline: ["本地已保存，当前离线", "恢复网络后，下次交卷自动同步"],
       "need-token": ["本地已保存，等待同步口令", "设置口令后即可同步"],
-      "token-invalid": ["同步口令失效", "请重新输入口令；本地记录不会丢失"]
+      "token-invalid": ["同步口令失效", "请重新输入口令；本地记录不会丢失"],
+      "test-mode": ["测试模式：成绩未保存", "本次结果只在当前页面展示，不会上传云端"]
     };
     const DISPLAY_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
     let currentQuestions = [];
@@ -2508,6 +2520,7 @@
     const exportRecordBtn = document.getElementById("exportRecordBtn");
     const setSyncTokenBtn = document.getElementById("setSyncTokenBtn");
     const clearSyncTokenBtn = document.getElementById("clearSyncTokenBtn");
+    const testModeToggle = document.getElementById("testModeToggle");
     const recordStatus = document.getElementById("recordStatus");
     const syncStrip = document.getElementById("syncStrip");
     const syncStripTitle = document.getElementById("syncStripTitle");
@@ -2791,7 +2804,11 @@
         correctAnswers: [...question.answers],
         isCorrect
       });
-      saveRecords(records);
+      /*
+        测试模式下相关题也只反馈当前答案，不污染正式错题历史。
+        例如测试主卷后继续答错 77-68，只在页面显示本次错题次数，不写入 localStorage。
+      */
+      if (!testModeToggle.checked) saveRecords(records);
       return wrongCount;
     }
 
@@ -2886,17 +2903,15 @@
         syncStrip.dataset.syncStage = "4";
       }
 
-      if (state !== "local-saved" && state !== "syncing") {
-        /*
-          同步终态只短暂展示，不永久占用交卷页空间。例如云端成功、离线或口令失效时，
-          状态条展示 3 秒后隐藏，详细结果仍保留在“菜单”底部的记录状态中。
-        */
-        syncStripHideTimer = setTimeout(() => {
-          if (syncStrip.dataset.syncState === state) {
-            syncStrip.hidden = true;
-          }
-        }, 3000);
-      }
+      /*
+        每次状态变化都重新计时。例如“正在同步”更新为“已同步”后，从“已同步”出现时
+        重新计算3秒；未同步、离线和测试模式也采用同一规则，详细结果继续保留在菜单中。
+      */
+      syncStripHideTimer = setTimeout(() => {
+        if (syncStrip.dataset.syncState === state) {
+          syncStrip.hidden = true;
+        }
+      }, 3000);
     }
 
     function getSyncToken() {
@@ -3072,6 +3087,14 @@
     }
 
     async function syncRecordsToCloud(localRecords) {
+      /*
+        这是云端写入前的第二道保护。即使以后新增交卷入口时漏掉上层判断，
+        只要测试模式仍开启，就不会申请同步凭证、下载或 PUT 云端记录。
+      */
+      if (testModeToggle.checked) {
+        setSyncUiState("test-mode");
+        return;
+      }
       setSyncUiState("local-saved");
       // 让“本地已保存”至少完成一帧绘制，再启动不阻塞成绩展示的后台请求。
       await new Promise((resolve) => setTimeout(resolve, 220));
@@ -4193,12 +4216,17 @@
       examRecord.wrong = wrong;
       examRecord.scorePercent = Math.round((correct / currentQuestions.length) * 100);
       records.exams.push(examRecord);
-      /*
-        交卷先完成本地持久化，再异步同步云端。例如30题答完后即使 OSS 暂时不可用，
-        aviationQuizRecords 仍保留本次得分和错题；云端请求不会阻塞成绩展示与复盘。
-      */
-      const savedRecords = saveRecords(records);
-      void syncRecordsToCloud(savedRecords);
+      if (testModeToggle.checked) {
+        /*
+          测试成绩只保留在当前成绩卡中。例如测试30题错3题时，页面仍显示得分和解析，
+          但不写 aviationQuizRecords；以后关闭测试模式同步时也不会把这3道错题带上云端。
+        */
+        setSyncUiState("test-mode");
+      } else {
+        // 正式交卷仍先本地落盘再后台同步，云端故障不会阻塞成绩展示。
+        const savedRecords = saveRecords(records);
+        void syncRecordsToCloud(savedRecords);
+      }
 
       timer.hidden = false;
       timer.textContent = timeExpired ? "00:00 · 已自动交卷" : "已交卷";
@@ -4308,6 +4336,13 @@
     exportRecordBtn.addEventListener("click", () => {
       recordMenu.open = false;
       downloadRecords(getRecords());
+    });
+    testModeToggle.checked = localStorage.getItem(TEST_MODE_KEY) === "1";
+    testModeToggle.addEventListener("change", () => {
+      localStorage.setItem(TEST_MODE_KEY, testModeToggle.checked ? "1" : "0");
+      setRecordStatus(testModeToggle.checked
+        ? "测试模式已开启：成绩不保存、不上传"
+        : "测试模式已关闭：正式成绩将同步");
     });
     setSyncTokenBtn.addEventListener("click", () => {
       openSyncTokenDialog({ returnFocus: setSyncTokenBtn });
