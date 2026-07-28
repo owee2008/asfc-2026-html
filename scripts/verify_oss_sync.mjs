@@ -178,13 +178,66 @@ assert.ok(!base.includes('name="aviation-quiz-version"'), "基础版不得引入
   "SYNC_UI_STATES",
 ].forEach((forbidden) => assert.ok(!base.includes(forbidden), `基础版不应包含：${forbidden}`));
 
+const mainScript = proScripts[2];
+[
+  'id="saveScoreSnapshotBtn"',
+  'id="saveFirstQuestionSnapshotBtn"',
+  "function buildPageSnapshotClone",
+  "async function inlinePageSnapshotImages",
+  "async function renderPageSnapshot",
+  "function preparePageSnapshot",
+  "function snapshotCanvasToFile",
+  "async function saveSnapshotFile",
+  'handleSnapshotSave("score"',
+  'handleSnapshotSave("first-question"',
+].forEach((required) => assert.ok(pro.includes(required), `专业版缺少截图能力：${required}`));
+[
+  "saveScoreSnapshotBtn",
+  "saveFirstQuestionSnapshotBtn",
+  "buildPageSnapshotClone",
+  "renderPageSnapshot",
+  "saveSnapshotFile",
+].forEach((forbidden) => assert.ok(!base.includes(forbidden), `基础版不应包含截图能力：${forbidden}`));
+
+const cloneFunction = extractFunction(mainScript, "buildPageSnapshotClone");
+assert.ok(cloneFunction.includes('firstCard.querySelector(".review")?.remove()'), "首题截图必须移除答案解析");
+assert.ok(cloneFunction.includes('cloneForm.remove()'), "成绩截图必须截止到成绩组件");
+assert.ok(cloneFunction.includes('control.toggleAttribute("checked", source.checked)'), "网页截图必须保留实时选择状态");
+assert.ok(cloneFunction.includes('firstCard.classList.remove("hidden-by-filter")'), "首题截图必须忽略错题筛选状态");
+assert.ok(cloneFunction.includes('firstCard.style.setProperty("display", "block", "important")'), "首题截图克隆必须强制显示第一题");
+assert.ok(cloneFunction.includes("animation: none !important"), "网页截图必须禁用重新触发的入场动画");
+assert.ok(cloneFunction.includes(".score.show, .question.card-enter"), "网页截图必须固定成绩和题卡的最终可见状态");
+assert.ok(cloneFunction.includes("body::before, body::after { content: none !important; }"), "网页截图必须关闭SVG中错位的固定背景伪元素");
+assert.ok(cloneFunction.includes("body { background: #fff !important; }"), "网页截图必须使用稳定的不透明纯白背景");
+assert.ok(cloneFunction.includes(".score, .sync-strip, .question { box-shadow: none !important; }"), "网页截图必须清除卡片阴影形成的灰色背景块");
+assert.ok(cloneFunction.includes("backdrop-filter: none !important"), "网页截图必须清除页头模糊形成的灰色背景过渡");
+assert.ok(cloneFunction.includes("-webkit-appearance: none !important"), "网页截图必须避开原生表单控件的SVG错位");
+assert.ok(cloneFunction.includes(".option { box-shadow: none !important; }"), "网页截图必须避免选项内阴影错绘成文字分隔线");
+assert.ok(cloneFunction.includes('.option input[type="radio"]:checked'), "网页截图必须重绘单选题选中圆点");
+assert.ok(cloneFunction.includes('.option input[type="checkbox"]:checked'), "网页截图必须重绘多选题选中勾");
+const renderSnapshotFunction = extractFunction(mainScript, "renderPageSnapshot");
+assert.ok(renderSnapshotFunction.includes('new XMLSerializer().serializeToString(clone)'), "截图必须序列化真实网页 DOM");
+assert.ok(renderSnapshotFunction.includes("<foreignObject"), "截图必须复用浏览器的 HTML/CSS 渲染");
+assert.ok(renderSnapshotFunction.includes("canvas.width = 1080"), "网页截图输出宽度必须为1080像素");
+assert.ok(renderSnapshotFunction.includes("Math.ceil(cssHeight * scale)"), "网页截图高度必须按真实内容比例计算");
+const measureSnapshotFunction = extractFunction(mainScript, "measurePageSnapshotHeight");
+assert.ok(measureSnapshotFunction.includes('target.style.setProperty("display", "block", "important")'), "首题截图测量必须覆盖错题筛选隐藏状态");
+assert.ok(measureSnapshotFunction.includes('target.setAttribute("style", originalTargetStyle)'), "首题截图测量后必须恢复题卡行内样式");
+assert.ok(!pro.includes("function drawScoreSnapshot"), "专业版不得保留与网页不一致的手绘成绩卡");
+const handleSnapshotFunction = extractFunction(mainScript, "handleSnapshotSave");
+assert.ok(handleSnapshotFunction.includes("await preparePageSnapshot(preset, examRecord)"), "保存按钮必须使用真实网页截图");
+assert.ok(
+  extractFunction(mainScript, "saveSnapshotFile").includes("navigator.canShare({ files: [file] })")
+    && extractFunction(mainScript, "saveSnapshotFile").includes("navigator.share({ files: [file]"),
+  "截图必须优先调用系统文件分享能力",
+);
+
 assert.equal(
   (pro.match(/void syncRecordsToCloud\(savedRecords\)/g) || []).length,
   1,
   "每次正式交卷只能触发一次云端同步",
 );
 
-const mainScript = proScripts[2];
 assert.ok(
   mainScript.includes("if (!hasDismissedSyncPrompt())"),
   "未设置口令时只能在用户尚未关闭过提醒的情况下自动弹窗",

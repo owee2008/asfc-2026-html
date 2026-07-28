@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="aviation-quiz-build" content="2026-07-23.6">
   <!-- 专业版语义版本由 .bumpversion.toml 统一维护，便于线上排障时从页面源码确认发布版本。 -->
-  <meta name="aviation-quiz-version" content="1.0.1">
+  <meta name="aviation-quiz-version" content="1.1.0">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>航空知识随机限时答题</title>
   <script>
@@ -1237,14 +1237,27 @@
     .score .good { color: var(--right-strong); }
     .score .bad { color: var(--wrong-strong); }
 
+    .score .snapshot-actions {
+      display: inline-flex;
+      gap: 8px;
+      margin-left: auto;
+      padding: 0;
+    }
+
     .score button {
       min-height: 38px;
-      margin-left: auto;
+      margin-left: 0;
       border-color: var(--wrong-line);
       color: var(--wrong-strong);
       background: #fff8e9;
       font-size: 14px;
       font-weight: 900;
+    }
+
+    .score .snapshot-button {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #fff;
     }
 
     .score .restart-quiz {
@@ -2207,6 +2220,13 @@
         margin-left: 0;
       }
 
+      .score .snapshot-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr;
+        margin-left: 0;
+      }
+
       #submitBtn { width: 100%; }
     }
 
@@ -2260,7 +2280,7 @@
         <div class="more-panel" id="morePanel" role="group" aria-label="菜单操作" data-menu-variant="feature">
           <div class="menu-panel-header">
             <strong>菜单</strong>
-            <span class="app-version" aria-label="应用版本 1.0.1">v1.0.1</span>
+            <span class="app-version" aria-label="应用版本 1.1.0">v1.1.0</span>
             <button type="button" class="menu-close-button" id="menuCloseButton" aria-label="关闭菜单">×</button>
           </div>
           <section class="menu-section" data-menu-section="training">
@@ -2549,6 +2569,8 @@
     let syncTokenReturnFocus = null;
     let syncAfterTokenSave = false;
     let syncStripHideTimer = null;
+    let latestExamRecord = null;
+    let pageSnapshotPromises = new Map();
 
     /*
       页面可生成 10～50 道题，仍用桌面 7px、手机 6px 的顶部航迹线反馈阅读进度。
@@ -2591,6 +2613,7 @@
         // 隐私模式等场景无法写入时，主题仍在当前页面即时生效。
       }
       syncThemeChoices();
+      if (submitted && latestExamRecord) queuePageSnapshots(latestExamRecord);
     }
 
     /*
@@ -2910,8 +2933,10 @@
       syncStripHideTimer = setTimeout(() => {
         if (syncStrip.dataset.syncState === state) {
           syncStrip.hidden = true;
+          if (submitted && latestExamRecord) queuePageSnapshots(latestExamRecord);
         }
       }, 3000);
+      if (submitted && latestExamRecord) queuePageSnapshots(latestExamRecord);
     }
 
     function getSyncToken() {
@@ -3602,6 +3627,262 @@
       return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
     }
 
+    function scoreSnapshotFileName(completedAt) {
+      const date = completedAt instanceof Date ? completedAt : new Date(completedAt);
+      const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+      const pad = (number) => String(number).padStart(2, "0");
+      const stamp = [
+        safeDate.getFullYear(),
+        pad(safeDate.getMonth() + 1),
+        pad(safeDate.getDate()),
+        "_",
+        pad(safeDate.getHours()),
+        pad(safeDate.getMinutes()),
+        pad(safeDate.getSeconds())
+      ].join("");
+      return `航空知识成绩_${stamp}.png`;
+    }
+
+    function snapshotCanvasToFile(canvas, completedAt) {
+      const dataUrl = canvas.toDataURL("image/png");
+      const [header, encoded] = dataUrl.split(",");
+      const mimeType = header.match(/data:([^;]+)/)?.[1] || "image/png";
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      return new File([bytes], scoreSnapshotFileName(completedAt), { type: mimeType });
+    }
+
+    async function saveSnapshotFile(file) {
+      let canShareFile = false;
+      try {
+        canShareFile = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
+      } catch (error) {
+        // 个别旧浏览器会在不认识 files 字段时抛错，此时直接回退下载，不影响保存 PNG。
+      }
+      if (canShareFile) {
+        await navigator.share({ files: [file], title: "航空知识答题成绩" });
+        return "shared";
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      return "downloaded";
+    }
+
+    function measurePageSnapshotHeight(preset) {
+      const target = preset === "first-question"
+        ? form.querySelector('[data-index="0"]')
+        : score;
+      if (!target) throw new Error("snapshot_target_missing");
+      const review = target.querySelector(".review");
+      const originalTargetStyle = target.getAttribute("style");
+      const originalReviewDisplay = review ? review.style.display : "";
+      /*
+        含首题图必须忽略当前“只看错题”过滤状态。
+        数据示例：第一题答对、其余9题答错时，第一题带 hidden-by-filter；
+        测量阶段用 important 强制显示，避免20px预留高度缩放成1080x15的异常PNG。
+      */
+      if (preset === "first-question") target.style.setProperty("display", "block", "important");
+      if (review) review.style.display = "none";
+      const height = Math.ceil(target.getBoundingClientRect().bottom + window.scrollY + 20);
+      if (originalTargetStyle === null) target.removeAttribute("style");
+      else target.setAttribute("style", originalTargetStyle);
+      if (review) review.style.display = originalReviewDisplay;
+      return height;
+    }
+
+    function buildPageSnapshotClone(preset) {
+      const clone = document.documentElement.cloneNode(true);
+      clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+      const sourceControls = Array.from(document.querySelectorAll("input, select, textarea"));
+      const cloneControls = Array.from(clone.querySelectorAll("input, select, textarea"));
+      cloneControls.forEach((control, index) => {
+        const source = sourceControls[index];
+        if (!source) return;
+        if ("checked" in source) control.toggleAttribute("checked", source.checked);
+        if ("value" in source) control.setAttribute("value", source.value);
+      });
+      clone.querySelectorAll("script").forEach((node) => node.remove());
+      clone.querySelectorAll(".archive-loader, .related-dialog-backdrop, .sync-token-backdrop").forEach((node) => node.remove());
+      const cloneMain = clone.querySelector("main");
+      cloneMain.querySelector("#reviewToolbar")?.remove();
+      cloneMain.querySelector(".footer-actions")?.remove();
+      const scoreSnapshotButton = cloneMain.querySelector("#saveScoreSnapshotBtn");
+      const firstQuestionSnapshotButton = cloneMain.querySelector("#saveFirstQuestionSnapshotBtn");
+      if (scoreSnapshotButton) {
+        scoreSnapshotButton.disabled = false;
+        scoreSnapshotButton.textContent = "保存成绩图";
+      }
+      if (firstQuestionSnapshotButton) {
+        firstQuestionSnapshotButton.disabled = false;
+        firstQuestionSnapshotButton.textContent = "保存含首题图";
+      }
+      const cloneForm = cloneMain.querySelector("#quizForm");
+      if (preset === "score") {
+        cloneMain.querySelector("#syncStrip")?.remove();
+        cloneForm.remove();
+      } else {
+        const firstCard = cloneForm.querySelector('[data-index="0"]');
+        if (!firstCard) throw new Error("snapshot_first_question_missing");
+        cloneForm.querySelectorAll(".question").forEach((card) => {
+          if (card !== firstCard) card.remove();
+        });
+        firstCard.classList.remove("hidden-by-filter");
+        firstCard.style.setProperty("display", "block", "important");
+        firstCard.querySelector(".review")?.remove();
+      }
+
+      /*
+        SVG foreignObject 会把克隆节点当作新页面重新播放 CSS 动画。
+        数据示例：10题答对9题时，.score.show 若停在 scoreReveal 的首帧，
+        opacity 会是0，导出的图片就只剩页头；因此截图副本必须固定在动画结束状态。
+      */
+      const snapshotStyle = document.createElement("style");
+      snapshotStyle.textContent = `
+        html, body { min-height: 0 !important; overflow: hidden !important; }
+        body { width: ${document.documentElement.clientWidth}px !important; }
+        /*
+          截图取消网页动态环境光，统一使用不透明纯白底。
+          数据示例：1080px导出图从页头下方到首题底部都是#fff，
+          在手机相册、微信或系统分享预览中都不会出现灰白断层或透明黑底。
+        */
+        body { background: #fff !important; }
+        body::before, body::after { content: none !important; }
+        header {
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+        }
+        .score, .sync-strip, .question { box-shadow: none !important; }
+        *, *::before, *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+        .score.show, .question.card-enter {
+          opacity: 1 !important;
+          transform: none !important;
+        }
+        /*
+          Chromium 把原生表单控件嵌入 SVG 时，可能把 checked 标记绘制到文字上。
+          数据示例：选择 A“发动机”后，17px 圆点仍应完整位于 A 文字左侧，
+          多选题勾选 B 时也只在17px方框内显示白色对勾。
+          同时关闭选项 inset 阴影：例如错误A和正确D仍由橙/绿边框区分，
+          避免1px内阴影被错误绘制成字母后的同色竖线。
+        */
+        .option { box-shadow: none !important; }
+        .option input {
+          -webkit-appearance: none !important;
+          appearance: none !important;
+          box-sizing: border-box !important;
+          border: 1px solid #cbd5e1 !important;
+          background: #fff !important;
+        }
+        .option input[type="radio"] { border-radius: 50% !important; }
+        .option input[type="radio"]:checked {
+          border-color: var(--accent) !important;
+          background: radial-gradient(circle, var(--accent) 0 3px, #fff 3.5px) !important;
+        }
+        .option input[type="checkbox"] { border-radius: 4px !important; }
+        .option input[type="checkbox"]:checked {
+          border-color: var(--accent) !important;
+          background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat !important;
+        }
+      `;
+      clone.querySelector("head").appendChild(snapshotStyle);
+      return clone;
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.addEventListener("load", () => resolve(reader.result), { once: true });
+        reader.addEventListener("error", () => reject(reader.error || new Error("snapshot_image_read_failed")), { once: true });
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function inlinePageSnapshotImages(clone) {
+      await Promise.all(Array.from(clone.querySelectorAll("img[src]"), async (image) => {
+        const response = await fetch(image.src, { mode: "cors", cache: "force-cache" });
+        if (!response.ok) throw new Error(`snapshot_image_http_${response.status}`);
+        image.src = await blobToDataUrl(await response.blob());
+        image.removeAttribute("srcset");
+      }));
+    }
+
+    async function renderPageSnapshot(preset) {
+      const cssWidth = document.documentElement.clientWidth;
+      const cssHeight = measurePageSnapshotHeight(preset);
+      const clone = buildPageSnapshotClone(preset);
+      await inlinePageSnapshotImages(clone);
+      const markup = new XMLSerializer().serializeToString(clone);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cssWidth}" height="${cssHeight}"><foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`;
+      const image = new Image();
+      image.decoding = "sync";
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      await image.decode();
+      const scale = 1080 / cssWidth;
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = Math.ceil(cssHeight * scale);
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    }
+
+    function preparePageSnapshot(preset, examRecord, delay = 0) {
+      const existing = pageSnapshotPromises.get(preset);
+      if (existing) return existing;
+      const prepared = new Promise((resolve) => {
+        if (delay > 0) setTimeout(resolve, delay);
+        else resolve();
+      }).then(async () => {
+        const canvas = await renderPageSnapshot(preset);
+        const buttonId = preset === "first-question" ? "saveFirstQuestionSnapshotBtn" : "saveScoreSnapshotBtn";
+        document.getElementById(buttonId)?.setAttribute("data-snapshot-size", `${canvas.width}x${canvas.height}`);
+        return snapshotCanvasToFile(canvas, examRecord.completedAt);
+      });
+      pageSnapshotPromises.set(preset, prepared);
+      // 后台预生成失败由用户点击时统一显示，避免产生未处理的 Promise 警告。
+      void prepared.catch(() => {});
+      return prepared;
+    }
+
+    function queuePageSnapshots(examRecord) {
+      pageSnapshotPromises = new Map();
+      /*
+        等成绩卡 520ms 入场动画结束后再克隆页面，确保截图与用户最终看到的静止状态一致。
+        数据示例：手机交卷后约0.6秒完成两种预生成，点击按钮即可立即调起系统保存菜单。
+      */
+      preparePageSnapshot("score", examRecord, 600);
+      preparePageSnapshot("first-question", examRecord, 600);
+    }
+
+    async function handleSnapshotSave(preset, examRecord, button) {
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = "正在生成…";
+      try {
+        const file = await preparePageSnapshot(preset, examRecord);
+        const result = await saveSnapshotFile(file);
+        setRecordStatus(result === "shared" ? "已打开系统图片保存菜单" : "成绩截图已下载");
+      } catch (error) {
+        if (error && error.name === "AbortError") {
+          setRecordStatus("已取消保存成绩截图");
+        } else {
+          console.warn("成绩截图保存失败：", error && error.message ? error.message : "unknown");
+          alert("成绩截图生成失败，请稍后重试。");
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    }
+
     function updateQuestionProgress() {
       // 同一道多选题勾选 B、D 仍只算完成 1 题；取消该题全部选项后，完成数会从 1 回到 0。
       const completed = new Set(Array.from(form.querySelectorAll("input:checked"), (input) => input.name)).size;
@@ -3869,6 +4150,8 @@
       document.body.dataset.quizState = "review";
       stopTimer();
       submitted = false;
+      latestExamRecord = null;
+      pageSnapshotPromises = new Map();
       onlyWrong = false;
       hasAnswered = false;
       examStartedAt = null;
@@ -4188,6 +4471,7 @@
             card.classList.add("wrong-confirmed");
             confirmButton.disabled = true;
             confirmButton.textContent = "已确认";
+            if (index === 0 && latestExamRecord) queuePageSnapshots(latestExamRecord);
             if (!hasUnconfirmedWrongQuestions()) document.getElementById("restartQuizBtn").disabled = false;
           });
           card.querySelector(".type").appendChild(confirmButton);
@@ -4235,12 +4519,19 @@
       timer.classList.toggle("urgent", timeExpired);
       document.body.classList.remove("time-running", "time-urgent");
       const timeStatus = timeExpired ? `<span class="bad">时间到，已自动交卷</span>` : "";
-      score.innerHTML = `${timeStatus}<span class="good">正确：${correct}</span><span class="bad">错误：${wrong}</span><span>得分：${examRecord.scorePercent}%</span><span>用时：${Math.floor(examRecord.durationSeconds / 60)}分${examRecord.durationSeconds % 60}秒</span><button type="button" id="wrongFilterBtn">只看错题</button><button type="button" class="restart-quiz" id="restartQuizBtn">再答一组</button>`;
+      score.innerHTML = `${timeStatus}<span class="good">正确：${correct}</span><span class="bad">错误：${wrong}</span><span>得分：${examRecord.scorePercent}%</span><span>用时：${Math.floor(examRecord.durationSeconds / 60)}分${examRecord.durationSeconds % 60}秒</span><span class="snapshot-actions"><button type="button" class="snapshot-button" id="saveScoreSnapshotBtn">保存成绩图</button><button type="button" class="snapshot-button" id="saveFirstQuestionSnapshotBtn">保存含首题图</button></span><button type="button" id="wrongFilterBtn">只看错题</button><button type="button" class="restart-quiz" id="restartQuizBtn">再答一组</button>`;
       score.classList.add("show");
       document.getElementById("restartQuizBtn").disabled = wrong > 0;
+      document.getElementById("saveScoreSnapshotBtn").addEventListener("click", (event) => {
+        void handleSnapshotSave("score", examRecord, event.currentTarget);
+      });
+      document.getElementById("saveFirstQuestionSnapshotBtn").addEventListener("click", (event) => {
+        void handleSnapshotSave("first-question", examRecord, event.currentTarget);
+      });
       document.getElementById("wrongFilterBtn").addEventListener("click", () => {
         onlyWrong = !onlyWrong;
         applyWrongFilter();
+        queuePageSnapshots(examRecord);
       });
       /*
         “再答一组”只重置当前答题界面并重新抽题；例如刚完成10题后点击，
@@ -4253,6 +4544,8 @@
       // 按钮同步显示“显示全部题”；若30题全对，则继续展示全部题目并保留“只看错题”。
       onlyWrong = wrong > 0;
       applyWrongFilter();
+      latestExamRecord = examRecord;
+      queuePageSnapshots(examRecord);
       submitBtn.disabled = true;
       score.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -4384,7 +4677,10 @@
       if (event.persisted) window.location.reload();
     });
     window.addEventListener("scroll", schedulePageProgressUpdate, { passive: true });
-    window.addEventListener("resize", schedulePageProgressUpdate);
+    window.addEventListener("resize", () => {
+      schedulePageProgressUpdate();
+      if (submitted && latestExamRecord) queuePageSnapshots(latestExamRecord);
+    });
     renderQuiz();
   </script>
 </body>
